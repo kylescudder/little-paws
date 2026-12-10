@@ -1,0 +1,12 @@
+.DS_Store
+.build/
+.swiftpm/
+DerivedData/
+.artifacts/
+*.xcodeproj/
+Config/Secrets.xcconfig
+build/
+*.p12
+*.p8
+*.mobileprovision
+__pycache__/

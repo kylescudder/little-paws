@@ -1,0 +1,84 @@
+import SwiftUI
+import OSLog
+
+@MainActor @Observable final class GameStore {
+    var neighborhood: Neighborhood
+    var game: GameState {
+        get { neighborhood.activeGame }
+        set { neighborhood.activeGame = newValue }
+    }
+    var paused = false
+    var speed = 1
+    var message: String?
+    var selectedFurniture: String?
+    var removing = false
+    var saveWarning: String?
+    var location: CafeLocation { neighborhood.locations[neighborhood.activeIndex] }
+    private let saveURL: URL
+    private let logger = Logger(subsystem: "uk.co.kylescudder.catcafe", category: "Save")
+    init(saveURL: URL? = nil) {
+        self.saveURL = saveURL ?? URL.documentsDirectory.appending(path: "little-paws-v1.json")
+        do {
+            if FileManager.default.fileExists(atPath: self.saveURL.path) {
+                let data = try Data(contentsOf: self.saveURL)
+                if let decoded = try? JSONDecoder().decode(Neighborhood.self, from: data) {
+                    guard decoded.version == 2, !decoded.locations.isEmpty,
+                          decoded.locations.contains(where: { $0.id == decoded.activeID }),
+                          Set(decoded.locations.map(\.id)).count == decoded.locations.count else { throw CocoaError(.fileReadCorruptFile) }
+                    neighborhood = decoded
+                } else {
+                    let legacy = try JSONDecoder().decode(GameState.self, from: data)
+                    guard legacy.version == 1 else { throw CocoaError(.fileReadCorruptFile) }
+                    neighborhood = Neighborhood(legacy: legacy)
+                }
+            } else { neighborhood = Neighborhood() }
+        } catch {
+            neighborhood = Neighborhood()
+            saveWarning = "Your saved café could not be read. It has been kept on disk. Changes will not overwrite it."
+            logger.error("Save load failed: \(error.localizedDescription)")
+        }
+        paused = neighborhood.phase == .service
+    }
+    func save() {
+        guard saveWarning == nil else { return }
+        do { try JSONEncoder().encode(neighborhood).write(to: saveURL, options: .atomic) }
+        catch {
+            message = "Your café could not be saved. Please check device storage."
+            logger.error("Save failed: \(error.localizedDescription)")
+        }
+    }
+    func perform(_ action: (inout GameState) -> String?) {
+        var current = game
+        if let error = action(&current) { message = error }
+        game = current
+        save()
+    }
+    func manage(_ action: (inout Neighborhood) -> String?) {
+        if let error = action(&neighborhood) { message = error }
+        save()
+    }
+    func visit(_ id: String) {
+        manage { $0.visit(id) }
+        selectedFurniture = nil
+        removing = false
+    }
+    func hire(_ id: String) { manage { $0.hire(id) } }
+    func tick() {
+        guard !paused, neighborhood.phase == .service else { return }
+        neighborhood.advance(speed)
+        if neighborhood.tick % 5 == 0 || neighborhood.phase == .review { save() }
+    }
+    func open() {
+        manage { $0.openDay() }
+        if neighborhood.phase == .service { paused = false }
+    }
+    func nextDay() { neighborhood.nextDay(); paused = false; save() }
+    func place(column: Int, row: Int) {
+        if removing {
+            if let item = game.furniture.first(where: { $0.column == column && $0.row == row }) { game.storeFurniture(item.id); save() }
+        } else if let selectedFurniture {
+            perform { $0.place(selectedFurniture, column: column, row: row) }
+            if game.owned[selectedFurniture, default: 0] == 0 { self.selectedFurniture = nil }
+        }
+    }
+}

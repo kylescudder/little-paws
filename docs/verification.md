@@ -1,0 +1,29 @@
+# Verification
+
+The project has a deterministic XCTest suite for the simulation and local saves, plus permanent XCUITest journeys for the actual native interface.
+
+## Simulation assertions
+
+Opening prerequisites; complete-day ingredient/revenue/payroll accounting; phase boundaries and duplicate close protection; recovery funding; immediate and next-day supply delivery; pantry capacity including incoming stock; insufficient-funds rejection; expiry/compost; first-expiring-first-out consumption; quality goodwill; price-sensitive demand; paid rest; training limits/accounting; duplicate hiring; furniture ownership conservation; invalid placement/walkway/wall rejection; actions disallowed during service; recipe progression; event defaults; full state round-trip; catalogue breadth and unique identifiers; persisted service resumes paused; corrupted saves remain untouched.
+
+## Real app journeys
+
+- Rename the café, buy and place a lamp, terminate/relaunch, and apply a floor finish, and verify the name, placed decoration and selected floor restore. Retain screenshots at purchase, placement, floor change and restoration.
+- Open service, pause, resume, run at 4× through an entire day, check the day report and advance to a second morning. Retain paused-service, report and next-morning screenshots.
+- Order a batch of beans and assert the stock rises from 14 to 19, hire a cat and assert the team count rises from two to three. Retain stock and hiring screenshots.
+
+UI fixtures have a separate debug-only save. Unit tests use unique temporary files and remove only their own test data. XCTest screenshots are kept in the xcresult bundle. Task-specific logs, extracted media, provenance and exact run results belong in ignored `.artifacts/cat-cafe/`.
+
+## Release gaps
+
+Simulator evidence does not establish physical-device performance, iPad layout, VoiceOver usability, long-term economic balance or App Store readiness. These need further testing before release. The Canvas offers a scene description, but placing furniture currently requires a visual tap; a nonvisual placement interface remains accessibility work.
+
+## Neighbourhood and manager coverage
+
+Domain coverage includes unlock/funds rejection, fresh stock when expanding later in the game, distinct café themes and independent state, shared funds, unique employees, identity-preserving transfers, training/promotion requirements, fair manager pay, cumulative budget enforcement, stock capacity and pending deliveries, premium/local bridge orders, favourite jobs, paid rest including manager cover, simultaneous off-screen service, closed-store paid rest, delegation switches, opening failure isolation, synchronized day reports, one-time milestones, friendships and art gifts, whole-world saves and legacy-save migration.
+
+Actual app journeys open both additional cafés, train and promote a manager in each, visit the independently rendered rooms, run the checklist, observe managed cafés serving simultaneously, switch locations during service, relaunch into a paused neighbourhood, review all cafés at closing, and run next-morning automatic restocking. A separate UI journey exercises the locked expansion error and verifies funds remain unchanged.
+
+## Overlay interface coverage
+
+The permanent CafeOverlayTests journey asserts the café occupies the full window, stays the same size behind management panels, and overlaps the panel bounds. It opens menu/team/pantry by tapping actual scene objects, pans, pinches and resets the camera, retaining screenshots. The existing decorating journey now verifies selecting furniture closes the catalogue, places directly on the unobstructed scene, and restores the room/floor after relaunch.

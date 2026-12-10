@@ -1,0 +1,299 @@
+import Foundation
+
+enum DayPhase: String, Codable, Sendable { case preparation, service, review }
+struct CatStaff: Identifiable, Codable, Sendable {
+    var id: String
+    var name: String
+    var personality: String
+    var color: String
+    var favorite: String
+    var role: String
+    var skill: Int = 1
+    var morale: Int = 90
+    var energy: Int = 100
+    var payBand: Int = 0
+    var resting: Bool = false
+    var accessory: String = "Bandana"
+    var wage: Int { 12 + payBand * 5 + skill * 2 }
+    static let candidates: [CatStaff] = [
+        .init(id: "miso", name: "Miso", personality: "Gentle • collects teaspoons", color: "D39D63", favorite: "Barista", role: "Barista"),
+        .init(id: "mochi", name: "Mochi", personality: "Dreamy • expert biscuit tester", color: "D4C9B4", favorite: "Baker", role: "Baker"),
+        .init(id: "pepper", name: "Pepper", personality: "Chatty • remembers every regular", color: "77747A", favorite: "Host", role: "Host"),
+        .init(id: "clover", name: "Clover", personality: "Thoughtful • grows tiny gardens", color: "A3836C", favorite: "Barista", role: "Barista"),
+        .init(id: "pudding", name: "Pudding", personality: "Sunny • naps in flour sacks", color: "C0A174", favorite: "Baker", role: "Baker"),
+        .init(id: "fig", name: "Fig", personality: "Quiet • writes little poems", color: "9D9DA8", favorite: "Host", role: "Host"),
+        .init(id: "biscuit", name: "Biscuit", personality: "Bright • knits tiny scarves", color: "B99C78", favorite: "Baker", role: "Baker"),
+        .init(id: "maple", name: "Maple", personality: "Patient • knows every bird", color: "B47F5B", favorite: "Host", role: "Host"),
+        .init(id: "juniper", name: "Juniper", personality: "Curious • presses wildflowers", color: "939786", favorite: "Barista", role: "Barista"),
+        .init(id: "sesame", name: "Sesame", personality: "Shy • makes beautiful latte art", color: "7F7972", favorite: "Barista", role: "Barista"),
+        .init(id: "olive", name: "Olive", personality: "Kind • leaves little notes", color: "B4ADA0", favorite: "Baker", role: "Baker"),
+        .init(id: "toast", name: "Toast", personality: "Cheerful • brings everyone flowers", color: "D1AF7D", favorite: "Host", role: "Host")
+    ]
+}
+struct StockBatch: Identifiable, Codable, Sendable {
+    var id = UUID().uuidString
+    var ingredient: String
+    var quantity: Int
+    var expires: Int
+    var quality: Int
+}
+struct Delivery: Identifiable, Codable, Sendable {
+    var id = UUID().uuidString
+    var ingredient: String
+    var quantity: Int
+    var arrival: Int
+    var quality: Int
+}
+struct MenuItem: Identifiable, Codable, Sendable {
+    var id: String
+    var name: String
+    var price: Int
+    var enabled = true
+}
+struct PlacedFurniture: Identifiable, Codable, Sendable {
+    var id = UUID().uuidString
+    var furnitureID: String
+    var column: Int
+    var row: Int
+    var rotated = false
+}
+struct DayReport: Codable, Sendable {
+    var day: Int
+    var revenue = 0
+    var served = 0
+    var missed = 0
+    var wages = 0
+    var upkeep = 0
+    var supplies = 0
+    var waste = 0
+    var investments = 0
+    var grant = 0
+    var profit: Int { revenue - wages - upkeep - supplies - investments }
+}
+struct GameEvent: Codable, Sendable {
+    var title: String
+    var body: String
+    var action: String
+    var resolution: String? = nil
+}
+struct GameState: Codable, Sendable {
+    static let dayLength = 300
+    static let columns = 10
+    static let rows = 6
+    var version = 1
+    var cafeName = "Little Paws"
+    var signColor = "7F9275"
+    var day = 1
+    var phase: DayPhase = .preparation
+    var tick = 0
+    var coins = 900
+    var reputation = 0
+    var floorID = "oak"
+    var wallpaper = "Buttermilk"
+    var staff = Array(CatStaff.candidates.prefix(2))
+    var menu = Recipe.all.filter { $0.unlock == 1 }.map { MenuItem(id: $0.id, name: $0.name, price: $0.price) }
+    var stock = Ingredient.all.map { StockBatch(ingredient: $0.id, quantity: 14, expires: $0.shelfLife + 1, quality: 1) }
+    var deliveries: [Delivery] = []
+    var furniture: [PlacedFurniture] = [
+        .init(furnitureID: "Tables-0", column: 2, row: 2),
+        .init(furnitureID: "Tables-2", column: 5, row: 2),
+        .init(furnitureID: "Tables-0", column: 2, row: 4),
+        .init(furnitureID: "Tables-3", column: 5, row: 4),
+        .init(furnitureID: "Lamps-0", column: 8, row: 2),
+        .init(furnitureID: "Plants-0", column: 8, row: 4),
+        .init(furnitureID: "Wall art-0", column: 0, row: 0),
+        .init(furnitureID: "Menu boards-0", column: 3, row: 0)
+    ]
+    var owned: [String: Int] = [:]
+    var report = DayReport(day: 1)
+    var history: [DayReport] = []
+    var journal = ["A little café. A fresh beginning. Miso and Mochi are ready to help."]
+    var event: GameEvent?
+    var level: Int { min(5, 1 + reputation / 12) }
+    var seats: Int { max(2, furniture.reduce(0) { $0 + Furniture.find($1.furnitureID).seats }) }
+    var capacity: Int { 140 }
+    var stored: Int { stock.reduce(0) { $0 + $1.quantity } }
+    var pending: Int { deliveries.reduce(0) { $0 + $1.quantity } }
+    var payroll: Int { staff.reduce(0) { $0 + $1.wage } }
+    var clock: String {
+        let minutes = 540 + tick * 9 / 5
+        return String(format: "%02d:%02d", minutes / 60, minutes % 60)
+    }
+    func quantity(_ ingredient: String) -> Int { stock.filter { $0.ingredient == ingredient && $0.expires > day }.reduce(0) { $0 + $1.quantity } }
+    func available(_ recipe: Recipe) -> Int { recipe.ingredients.map { quantity($0.key) / $0.value }.min() ?? 0 }
+    mutating func note(_ text: String) { journal.insert(text, at: 0); journal = Array(journal.prefix(30)) }
+    mutating func open() -> String? {
+        guard phase == .preparation else { return "The café is already open." }
+        guard staff.contains(where: { !$0.resting }) else { return "Give at least one cat a working shift first." }
+        guard menu.contains(where: { item in item.enabled && Recipe.all.contains { $0.id == item.id && available($0) > 0 } }) else { return "Stock ingredients for at least one menu item before opening." }
+        phase = .service
+        tick = 0
+        note("Day \(day): the door is open. Come in, get comfy.")
+        return nil
+    }
+    mutating func advance(_ seconds: Int = 1) {
+        guard phase == .service else { return }
+        for _ in 0..<max(0, seconds) {
+            guard phase == .service else { break }
+            tick += 1
+            if tick % 60 == 0 {
+                for index in staff.indices where !staff[index].resting {
+                    staff[index].energy = max(20, staff[index].energy - 7)
+                    if staff[index].role == staff[index].favorite { staff[index].morale = min(100, staff[index].morale + 1) }
+                }
+            }
+            if tick % 8 == 0 { serve() }
+            if tick == 100 {
+                event = .init(title: "A little kindness", body: "Mochi spots a neighbour sheltering from the rain. There is room for one more cup.", action: "Offer a warm welcome")
+            }
+            if tick == 130 { resolveEvent() }
+            if tick >= Self.dayLength { close() }
+        }
+    }
+    private mutating func serve() {
+        let enabled = menu.filter(\.enabled)
+        guard !enabled.isEmpty else { report.missed += 1; return }
+        let item = enabled[(tick / 8 + day) % enabled.count]
+        guard let recipe = Recipe.all.first(where: { $0.id == item.id }) else { return }
+        let working = staff.filter { !$0.resting }
+        let skill = working.reduce(0) { $0 + $1.skill }
+        let tired = working.filter { $0.energy < 50 }.count
+        let throughput = min(seats / 2, max(1, working.count + skill / 4 - tired))
+        for order in 0..<max(1, throughput) {
+            guard available(recipe) > 0, !working.isEmpty else { report.missed += 1; continue }
+            // Price affects demand; fair base prices serve every arriving customer.
+            if item.price > recipe.price + 4 && (tick / 8 + order) % 2 == 0 { report.missed += 1; continue }
+            var premium = false
+            for (ingredient, count) in recipe.ingredients {
+                var remaining = count
+                let indexes = stock.indices.filter { stock[$0].ingredient == ingredient }.sorted { stock[$0].expires < stock[$1].expires }
+                for index in indexes where remaining > 0 && stock[index].expires > day {
+                    let used = min(remaining, stock[index].quantity)
+                    if used > 0 && stock[index].quality > 1 { premium = true }
+                    stock[index].quantity -= used
+                    remaining -= used
+                }
+            }
+            coins += item.price
+            report.revenue += item.price
+            report.served += 1
+            reputation += premium ? 2 : 1
+        }
+        stock.removeAll { $0.quantity <= 0 }
+    }
+    mutating func resolveEvent() {
+        guard event != nil else { return }
+        reputation += 2
+        for index in staff.indices { staff[index].morale = min(100, staff[index].morale + 3) }
+        note(event?.resolution ?? "A warm welcome made someone's rainy day a little brighter.")
+        event = nil
+    }
+    mutating func close() {
+        guard phase == .service else { return }
+        resolveEvent()
+        phase = .review
+        report.wages = payroll
+        report.upkeep = 16
+        coins -= report.wages + report.upkeep
+        if coins < 120 {
+            report.grant = 200 - coins
+            coins = 200
+            note("The neighbourhood café fund sent \(report.grant) coins. Everyone needs a helping paw sometimes.")
+        }
+        for index in staff.indices {
+            staff[index].morale = min(100, staff[index].morale + staff[index].payBand * 2)
+            if staff[index].resting { staff[index].energy = 100; staff[index].morale = min(100, staff[index].morale + 10) }
+        }
+        note("Day \(day): \(report.served) happy visits, \(report.revenue) coins earned. Every cat has been paid.")
+    }
+    mutating func nextDay() {
+        guard phase == .review else { return }
+        day += 1
+        var waste = 0
+        stock.removeAll { batch in
+            if batch.expires <= day { waste += batch.quantity; return true }
+            return false
+        }
+        report.waste = waste
+        history.append(report)
+        history = Array(history.suffix(30))
+        if waste > 0 { note("\(waste) portions composted. Order smaller batches of fresh ingredients.") }
+        for delivery in deliveries where delivery.arrival <= day {
+            if let ingredient = Ingredient.all.first(where: { $0.id == delivery.ingredient }) {
+                stock.append(.init(ingredient: ingredient.id, quantity: delivery.quantity, expires: day + ingredient.shelfLife, quality: delivery.quality))
+            }
+        }
+        deliveries.removeAll { $0.arrival <= day }
+        for index in staff.indices { staff[index].energy = min(100, staff[index].energy + 25) }
+        for recipe in Recipe.all where recipe.unlock <= level && !menu.contains(where: { $0.id == recipe.id }) {
+            menu.append(.init(id: recipe.id, name: recipe.name, price: recipe.price))
+            note("New recipe: \(recipe.name). A new reason to gather.")
+        }
+        tick = 0
+        phase = .preparation
+        report = DayReport(day: day)
+    }
+    mutating func order(_ ingredientID: String, quantity: Int, artisan: Bool) -> String? {
+        guard phase == .preparation else { return "Place supply orders before opening." }
+        guard let ingredient = Ingredient.all.first(where: { $0.id == ingredientID }), quantity > 0 else { return "Choose a valid order." }
+        let cost = quantity * (ingredient.cost + (artisan ? 1 : 0))
+        guard stored + pending + quantity <= capacity else { return "Your pantry holds \(capacity) portions, including incoming orders." }
+        guard coins >= cost else { return "You need \(cost) coins for that order." }
+        coins -= cost
+        report.supplies += cost
+        if artisan { deliveries.append(.init(ingredient: ingredientID, quantity: quantity, arrival: day + 1, quality: 2)) }
+        else { stock.append(.init(ingredient: ingredientID, quantity: quantity, expires: day + ingredient.shelfLife, quality: 1)) }
+        note("Ordered \(quantity) \(ingredient.name.lowercased()) from \(artisan ? "Moss & Meadow, arriving tomorrow" : "Acorn Co-op, delivered today").")
+        return nil
+    }
+    mutating func hire(_ id: String) -> String? {
+        guard phase == .preparation else { return "Welcome new staff before opening." }
+        guard !staff.contains(where: { $0.id == id }), let cat = CatStaff.candidates.first(where: { $0.id == id }) else { return "This cat is already part of the team." }
+        guard staff.count < 6 else { return "Your little team is full." }
+        staff.append(cat)
+        note("\(cat.name) joined the café. Make yourself at home!")
+        return nil
+    }
+    mutating func train(_ id: String) -> String? {
+        guard phase == .preparation else { return "Save training for before service." }
+        guard let index = staff.firstIndex(where: { $0.id == id }) else { return "Cat not found." }
+        guard staff[index].skill < 5 else { return "Already a master of their craft." }
+        guard coins >= 45 else { return "A training session costs 45 coins." }
+        coins -= 45
+        report.investments += 45
+        staff[index].skill += 1
+        staff[index].morale = min(100, staff[index].morale + 5)
+        return nil
+    }
+    mutating func buy(_ id: String) -> String? {
+        guard phase == .preparation else { return "Decorate before opening, while the café is quiet." }
+        guard let item = Furniture.all.first(where: { $0.id == id }) else { return "Furniture not found." }
+        guard coins >= item.price else { return "You need \(item.price) coins for this piece." }
+        coins -= item.price
+        report.investments += item.price
+        owned[id, default: 0] += 1
+        return nil
+    }
+    mutating func place(_ id: String, column: Int, row: Int) -> String? {
+        guard phase == .preparation else { return "Decorate before opening." }
+        guard (0..<Self.columns).contains(column), (0..<Self.rows).contains(row) else { return "Choose a spot inside the café." }
+        guard owned[id, default: 0] > 0 else { return "Choose a piece from your collection first." }
+        guard !furniture.contains(where: { $0.column == column && $0.row == row }) else { return "That spot is occupied. Store the existing piece first." }
+        // Leave a clear corridor along the front of the café and behind the counter.
+        guard row != 1 && row != 5 else { return "Keep this walkway clear for your cats." }
+        let item = Furniture.find(id)
+        if item.category == .art || item.category == .boards {
+            guard row == 0 else { return "Wall pieces belong on the back wall (top row)." }
+        } else {
+            guard row > 1 else { return "Choose a spot on the café floor." }
+        }
+        owned[id, default: 0] -= 1
+        furniture.append(.init(furnitureID: id, column: column, row: row))
+        return nil
+    }
+    mutating func storeFurniture(_ id: String) {
+        guard phase == .preparation, let item = furniture.first(where: { $0.id == id }) else { return }
+        owned[item.furnitureID, default: 0] += 1
+        furniture.removeAll { $0.id == id }
+    }
+}
