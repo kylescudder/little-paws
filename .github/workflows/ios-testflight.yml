@@ -1,0 +1,164 @@
+name: iOS · TestFlight
+
+# Shared release machinery. App-only configuration and archive checks live in
+# Scripts/ci/prepare-release.sh and Scripts/ci/verify-release.sh.
+on:
+  workflow_dispatch:
+    inputs:
+      verify_delivery_id:
+        description: Check Apple processing for an existing delivery UUID (no upload)
+        type: string
+        required: false
+  push:
+    branches: [main]
+    paths:
+      - 'CatCafe/**'
+      - 'CatCafeWidgets/**'
+      - 'project.yml'
+      - 'Config/**'
+      - 'Scripts/ci/**'
+      - 'Scripts/*ios-release*'
+      - '.github/workflows/ios-*.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ inputs.verify_delivery_id && format('ios-testflight-status-{0}', inputs.verify_delivery_id) || 'ios-testflight' }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Test, archive and upload
+    if: ${{ !inputs.verify_delivery_id && github.ref == 'refs/heads/main' }}
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      SCHEME: CatCafe
+      ARCHIVE_PATH: build/CatCafe.xcarchive
+      EXPORT_PATH: build/ipa
+      EXPORT_OPTIONS: Scripts/ci/ExportOptions.plist
+      BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
+      APP_STORE_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+      APP_STORE_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ISSUER_ID }}
+      API_KEY_P8: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8 }}
+      APP_STORE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      IOS_DISTRIBUTION_CERTIFICATE_BASE64: ${{ secrets.IOS_DISTRIBUTION_CERTIFICATE_BASE64 }}
+      IOS_DISTRIBUTION_CERTIFICATE_PASSWORD: ${{ secrets.IOS_DISTRIBUTION_CERTIFICATE_PASSWORD }}
+      IOS_APP_PROFILE_BASE64: ${{ secrets.IOS_CATCAFE_PROFILE_BASE64 }}
+      IOS_WIDGETS_PROFILE_BASE64: ${{ secrets.IOS_CATCAFE_WIDGETS_PROFILE_BASE64 }}
+      IOS_KEYCHAIN_PASSWORD: ${{ secrets.IOS_KEYCHAIN_PASSWORD }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Verify shared files and release scripts
+        run: |
+          set -euo pipefail
+          for core in ios-core push-core auth sharing-core ios-release; do
+            check="Scripts/check-shared-$core.sh"
+            if [[ -f "$check" ]]; then sh "$check"; fi
+          done
+          python3 -m unittest discover -s Scripts/ci -p 'test_*.py' -v
+          python3 Scripts/ci/release-support.py preflight
+      - name: Verify Xcode 27 and iOS 27 SDK
+        run: |
+          xcodebuild -version
+          sdk_version="$(xcrun --sdk iphoneos --show-sdk-version)"
+          echo "iOS SDK: $sdk_version"
+          [[ "$sdk_version" == 27 || "$sdk_version" == 27.* ]]
+      - name: Install xcodegen
+        run: brew install xcodegen
+      - name: Prepare app release configuration
+        env:
+          IOS_SECRETS: ${{ secrets.IOS_SECRETS_XCCONFIG }}
+          API_BASE_URL: ${{ vars.API_BASE_URL }}
+          POWERSYNC_BASE_URL: ${{ vars.POWERSYNC_BASE_URL }}
+          POSTHOG_HOST: ${{ vars.POSTHOG_HOST }}
+          POSTHOG_PROJECT_TOKEN: ${{ secrets.POSTHOG_PROJECT_TOKEN }}
+        run: bash Scripts/ci/prepare-release.sh
+      - name: Generate Xcode project
+        run: xcodegen generate
+      - name: Resolve Swift packages
+        run: xcodebuild -resolvePackageDependencies -project "$SCHEME.xcodeproj" -scheme "$SCHEME"
+      - name: Test before release
+        run: |
+          set -o pipefail
+          simulator_id="$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/{print $2; exit}')"
+          test -n "$simulator_id" || (echo '::error::No available iPhone simulator' && exit 1)
+          xcodebuild test -project "$SCHEME.xcodeproj" -scheme "$SCHEME" \
+            -configuration Debug -destination "platform=iOS Simulator,id=$simulator_id" \
+            -resultBundlePath build/TestResults.xcresult CODE_SIGNING_ALLOWED=NO
+      - name: Write App Store Connect API key
+        run: |
+          umask 077
+          mkdir -p "$HOME/.appstoreconnect/private_keys"
+          key_path="$HOME/.appstoreconnect/private_keys/AuthKey_${APP_STORE_KEY_ID}.p8"
+          printf '%s\n' "$API_KEY_P8" > "$key_path"
+          openssl pkey -in "$key_path" -noout
+      - name: Install and validate signing
+        run: bash Scripts/ci/install-signing.sh
+      - name: Archive
+        run: |
+          set -o pipefail
+          xcodebuild archive -project "$SCHEME.xcodeproj" -scheme "$SCHEME" \
+            -configuration Release -destination 'generic/platform=iOS' -archivePath "$ARCHIVE_PATH" \
+            DEVELOPMENT_TEAM="$APP_STORE_TEAM_ID" CURRENT_PROJECT_VERSION="$BUILD_NUMBER"
+      - name: Verify archived app configuration
+        env:
+          API_BASE_URL: ${{ vars.API_BASE_URL }}
+          POWERSYNC_BASE_URL: ${{ vars.POWERSYNC_BASE_URL }}
+          POSTHOG_HOST: ${{ vars.POSTHOG_HOST }}
+          POSTHOG_PROJECT_TOKEN: ${{ secrets.POSTHOG_PROJECT_TOKEN }}
+        run: bash Scripts/ci/verify-release.sh
+      - name: Export IPA
+        run: |
+          xcodebuild -exportArchive -archivePath "$ARCHIVE_PATH" \
+            -exportPath "$EXPORT_PATH" -exportOptionsPlist "$EXPORT_OPTIONS"
+      - name: Upload to TestFlight and wait for Apple processing
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          ipas=("$EXPORT_PATH"/*.ipa)
+          [[ ${#ipas[@]} == 1 ]] || { echo '::error::Expected exactly one IPA'; exit 1; }
+          xcrun altool --upload-package "${ipas[0]}" --api-key "$APP_STORE_KEY_ID" \
+            --api-issuer "$APP_STORE_ISSUER_ID" --wait --output-format json | tee build/delivery.json
+          # shellcheck disable=SC2016
+          printf '### TestFlight\n\nUploaded and processed build %s from `%s`.\n' "$BUILD_NUMBER" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+      - name: Release evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.SCHEME }}-release-evidence-${{ github.run_number }}-${{ github.run_attempt }}
+          path: |
+            build/TestResults.xcresult
+            build/delivery.json
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Clean signing material
+        if: always()
+        run: bash Scripts/ci/cleanup-signing.sh
+
+  processing:
+    name: Verify Apple processing
+    if: ${{ inputs.verify_delivery_id != '' && github.ref == 'refs/heads/main' }}
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      DELIVERY_ID: ${{ inputs.verify_delivery_id }}
+      APP_STORE_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+      APP_STORE_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ISSUER_ID }}
+      API_KEY_P8: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8 }}
+    steps:
+      - name: Wait for the submitted build to process
+        run: |
+          set -euo pipefail
+          [[ "$DELIVERY_ID" =~ ^[[:xdigit:]]{8}(-[[:xdigit:]]{4}){3}-[[:xdigit:]]{12}$ ]]
+          test -n "$APP_STORE_KEY_ID" && test -n "$APP_STORE_ISSUER_ID" && test -n "$API_KEY_P8"
+          [[ "$APP_STORE_KEY_ID" =~ ^[A-Z0-9]+$ ]]
+          umask 077
+          mkdir -p "$HOME/.appstoreconnect/private_keys"
+          key_path="$HOME/.appstoreconnect/private_keys/AuthKey_${APP_STORE_KEY_ID}.p8"
+          trap 'rm -f "$key_path"' EXIT
+          printf '%s\n' "$API_KEY_P8" > "$key_path"
+          xcrun altool --build-status --delivery-id "$DELIVERY_ID" \
+            --api-key "$APP_STORE_KEY_ID" --api-issuer "$APP_STORE_ISSUER_ID" --wait --output-format json

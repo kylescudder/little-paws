@@ -1,5 +1,76 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
+# Little Paws
 
-# Cat cafe
+A warm pixel-art café management game for iPhone and iPad, played in landscape. Build a lovely little place, look after your cat team, and give the neighbourhood a reason to gather.
 
-Created in [T3 Code](https://t3.codes).
+## Features
+
+- Full-screen café with floating HUD and management panels; tap the counter, cats, or supply jars to manage them. Pan and pinch to look around.
+- Prepare → open → review: five-minute service days, pause and 1×/2×/4× speeds.
+- Six recipes, custom names and prices, ingredient consumption, perishable stock, storage capacity, and two suppliers with different delivery times and quality.
+- Twelve named cat staff with favourite roles, fair pay bands, paid rest, training, and accessories. No firing or wage squeezing.
+- 47 furniture pieces across nine categories: tables, chairs, lamps, plants, art, shelves, counters, rugs, and menu boards. Free storing and rearranging, six floor finishes, four wallpapers, custom café name and sign colours.
+- Three independent cafés: your original café, The Reading Nook, and Clover Garden, with a shared purse and synchronized days.
+- Cat managers with supply budgets, stock targets, supplier choices, favourite-job assignments, paid-rest scheduling and automatic opening while you visit elsewhere.
+- Staff transfers that preserve skills, pay and accessories; no duplicate cats across locations.
+- Named regulars with growing friendships and gifted wall art, neighbourhood milestones, daily reports, automatic service and a recovery fund.
+- Atomic local saves. Service pauses in the background and after relaunch. No account, server, advertising, or paid currency.
+
+## Stack
+
+Swift 6, SwiftUI, Observation, Canvas, Foundation, XCTest, XcodeGen. Pixel art is authored in code and has no external asset or package dependencies.
+
+## Repo layout
+
+`CatCafe/App/` owns the application and landscape layout; `CatCafe/Game/` owns the simulation, catalogue, local saves, scene and management panels; `CatCafe/Components/` owns drawing and visual primitives. `CatCafeTests/` covers the simulation and persistence. `CatCafeUITests/` exercises real app journeys. `docs/` records the agreed design.
+
+## Getting started
+
+Install full Xcode (iOS 18+ SDK) and XcodeGen (`brew install xcodegen`). Run `./setup.sh`, open the generated `CatCafe.xcodeproj`, and select the CatCafe scheme and an iPhone or iPad simulator.
+
+## Development
+
+```sh
+./setup.sh
+xcodebuild test -project CatCafe.xcodeproj -scheme CatCafe \
+  -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
+  -resultBundlePath .artifacts/TestResults.xcresult CODE_SIGNING_ALLOWED=NO
+```
+
+Substitute a simulator installed on your machine. Use `-only-testing:CatCafeTests` for simulation/persistence checks. UI tests attach screenshots to the result bundle and use an isolated debug-only save, preserving the player's café.
+
+## Apple setup
+
+The bundle identifier is `uk.co.kylescudder.catcafe`. Simulator builds require no credentials. `./setup.sh` creates the ignored `Config/Secrets.xcconfig`; set `DEVELOPMENT_TEAM` there for local device signing. Release uses manual Apple Distribution signing with the **CatCafe App Store** provisioning profile. The project supports landscape on iPhone and iPad, has no extensions and does not require network permissions.
+
+Register that explicit bundle ID in Apple Developer and create the Little Paws iOS app record in App Store Connect. Create an App Store distribution profile with the exact name above and the distribution certificate used by CI. No push, app group, sign-in, or in-app purchase capabilities are required. Export compliance is declared in the app; it uses no non-exempt encryption.
+
+## Releasing
+
+The **iOS · Build** GitHub Action generates the project and runs the simulator suite on pull requests and main pushes. **iOS · TestFlight** runs tests, validates signing, archives Release, checks the archived app, exports an IPA, uploads it and waits for Apple processing. It runs for app/release changes on `main` or a manual run on `main`. Retries use a fresh `<run>.<attempt>` build number. A manual `verify_delivery_id` run checks an existing upload without uploading again.
+
+Configure these repository Actions secrets; the names match the house apps:
+
+| Secret | Value |
+|---|---|
+| `APP_STORE_CONNECT_API_KEY_ID` | App Store Connect team API key ID |
+| `APP_STORE_CONNECT_API_KEY_ISSUER_ID` | Team issuer UUID |
+| `APP_STORE_CONNECT_API_KEY_P8` | Contents of the matching P8 private key |
+| `APPLE_TEAM_ID` | Ten-character Apple Developer team ID |
+| `IOS_DISTRIBUTION_CERTIFICATE_BASE64` | Base64-encoded Apple Distribution P12, including its private key |
+| `IOS_DISTRIBUTION_CERTIFICATE_PASSWORD` | P12 export password |
+| `IOS_KEYCHAIN_PASSWORD` | Password for the temporary CI keychain |
+| `IOS_CATCAFE_PROFILE_BASE64` | Base64-encoded **CatCafe App Store** `.mobileprovision` |
+
+The common Apple credentials can use the same values as the other apps. This app needs its own profile. No widget profile, backend variables, PostHog token or `IOS_SECRETS_XCCONFIG` is required. The shared workflow exposes optional hook inputs for apps that use those services; Little Paws never embeds them.
+
+See [the release guide](docs/testflight.md) for setup, recovery and verification limits, and [the shared pipeline contract](Scripts/SHARED_IOS_RELEASE.md) for hooks and checks. Test results and delivery JSON are retained as Actions artifacts for seven days. Signing material is cleaned up and never uploaded as evidence.
+
+The workflow code does not establish live delivery by itself: signing secrets, the App Store Connect record and a successful Apple-processed upload must be verified separately. Internal tester groups are configured in App Store Connect. External testing requires beta metadata/review. Accessibility/audio polish, physical-device testing and broader product testing remain product release work. No backend or marketing site is needed for this offline game.
+
+## Shared code
+
+The project uses the house source-folder layout, XcodeGen, strict concurrency and test module alias. The shared iOS build/release subset is checksum-verified by `Scripts/check-shared-ios-release.sh`; workflows differ from the other apps only in the target name. Release-specific app behavior lives in `Scripts/ci/prepare-release.sh`, `Scripts/ci/verify-release.sh`, `ExportOptions.plist` and `project.yml`. This offline game omits unused account, sync, push, subscription, backend, widget and site scaffolds. Its minimal local setup script is app-specific and does not claim to implement the full backend setup core.
+
+## Development notes
+
+Game rules are deterministic and live in `GameState` and `Neighborhood`, independent of UI. The neighbourhood owns one wallet and clock; locations retain independent rooms, stock, menus, teams and manager reports. Version-1 single-café saves migrate on load into the version-2 neighbourhood, retaining progress and resuming service paused. One coin is an integer game currency; no real payments occur. Stock uses first-expiring-first-out batches. Premium ingredients earn additional goodwill. Fair pay covers the whole team including resting cats. Floors and wall finishes are free. Furniture purchases enter your owned collection; storing never deletes them. Aisles stay clear for service. `.artifacts/` is ignored and holds build logs, test results and simulator evidence.
