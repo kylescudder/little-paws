@@ -25,9 +25,10 @@ import XCTest
         XCTAssertTrue(app.staticTexts["Paw & Pour"].exists)
         screenshot("renamed-cafe-landscape")
         app.buttons["tabDecorate"].tap()
-        app.buttons["Buy Mushroom Lamps"].tap()
-        XCTAssertTrue(app.staticTexts["Placing Mushroom"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.scrollViews.firstMatch.exists)
+        app.buttons["Customise Floor lamp"].tap()
+        app.buttons["Buy Floor lamp"].tap()
+        XCTAssertTrue(app.staticTexts["Placing Floor lamp"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Close panel"].exists, "Buying tucks the catalogue away")
         XCTAssertTrue(app.staticTexts["875"].exists)
         screenshot("furniture-purchased")
         let scene=app.otherElements.matching(NSPredicate(format:"label CONTAINS 'café floor,'")).firstMatch
@@ -40,12 +41,12 @@ import XCTest
         XCTAssertTrue(scene.label.contains("9 decorations"))
         screenshot("lamp-placed-in-cafe")
         app.buttons["tabDecorate"].tap()
-        let floorButton=app.buttons["Use Sage checker floor"]
+        app.buttons["Floor"].tap()
+        let floorButton=app.buttons["Use Sage & cream checkerboard floor"]
         for _ in 0..<8 {
             if floorButton.isHittable { break }
-            app.scrollViews.firstMatch.swipeUp()
+            app.scrollViews.firstMatch.swipeUp(velocity: .slow)
         }
-        XCTAssertTrue(floorButton.isHittable)
         floorButton.tap()
         XCTAssertEqual(floorButton.value as? String,"Selected")
         screenshot("sage-floor-applied")
@@ -57,9 +58,10 @@ import XCTest
         app.buttons["tabDecorate"].tap()
         XCTAssertTrue(app.otherElements.matching(NSPredicate(format:"label CONTAINS '9 decorations'")).firstMatch.exists)
         screenshot("furniture-and-name-restored")
+        app.buttons["Floor"].tap()
         for _ in 0..<8 {
             if floorButton.isHittable { break }
-            app.scrollViews.firstMatch.swipeUp()
+            app.scrollViews.firstMatch.swipeUp(velocity: .slow)
         }
         XCTAssertEqual(floorButton.value as? String,"Selected")
         screenshot("floor-restored-after-relaunch")

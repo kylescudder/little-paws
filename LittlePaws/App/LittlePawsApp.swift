@@ -34,11 +34,14 @@ import SwiftUI
             if ProcessInfo.processInfo.arguments.contains("-reading-nook-fixture") {
                 // Two comfy chairs beside the starting lamp, one far from any light.
                 store.game.furniture += [
-                    .init(furnitureID: "Chairs-1", column: 7, row: 2),
-                    .init(furnitureID: "Chairs-3", column: 9, row: 3),
-                    .init(furnitureID: "Chairs-4", column: 0, row: 3)
+                    .init(furnitureID: "armchair", column: 7, row: 2, look: .init(style: "velvet", palette: "rose")),
+                    .init(furnitureID: "wicker-chair", column: 9, row: 3, look: .init(style: "bucket", palette: "natural")),
+                    .init(furnitureID: "mushroom-chair", column: 0, row: 3, look: .init(style: "spotted", palette: "toadstool"))
                 ]
                 store.save()
+            }
+            for name in DecorShowcase.rooms.keys where ProcessInfo.processInfo.arguments.contains("-decor-room-\(name)") {
+                DecorShowcase.apply(name, to: store)
             }
             if ProcessInfo.processInfo.arguments.contains("-reading-afternoon") {
                 store.game.phase = .service

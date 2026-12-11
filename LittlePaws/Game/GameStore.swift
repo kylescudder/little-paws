@@ -24,6 +24,12 @@ import OSLog
     var message: String?
     var selectedFurniture: String?
     var removing = false
+    /// Restyle mode: tap a placed piece, then change its style and colour from the dock.
+    var restyling = false
+    var restyleTarget: String?
+    /// The look the player last chose for each catalogue piece, used for previews and placing.
+    var chosenLooks: [String: FurnitureLook] = [:]
+    var isDecorating: Bool { selectedFurniture != nil || removing || restyling }
     var saveWarning: String?
     var location: CafeLocation { neighborhood.locations[neighborhood.activeIndex] }
     private let saveURL: URL
@@ -57,6 +63,7 @@ import OSLog
         }
         neighborhood.weather?.adapt(to:CafeSeason(date:date))
         neighborhood.migrateLegacyStaff()
+        neighborhood.migrateLegacyDecor()
         paused = neighborhood.phase == .service
     }
     func refreshCalendar(_ date: Date = Date()) {
@@ -87,8 +94,33 @@ import OSLog
     }
     func visit(_ id: String) {
         manage { $0.visit(id) }
+        stopDecorating()
+    }
+    func stopDecorating() {
         selectedFurniture = nil
         removing = false
+        restyling = false
+        restyleTarget = nil
+    }
+    func startPlacing(_ id: String) { stopDecorating(); selectedFurniture = id }
+    func startRemoving() { stopDecorating(); removing = true }
+    func startRestyling() { stopDecorating(); restyling = true }
+    func look(for id: String) -> FurnitureLook {
+        let item = Furniture.find(id)
+        return item.validLook(style: chosenLooks[id]?.style, palette: chosenLooks[id]?.palette)
+    }
+    func choose(_ look: FurnitureLook, for id: String) { chosenLooks[id] = Furniture.find(id).validLook(style: look.style, palette: look.palette) }
+    var restyleTargetPiece: PlacedFurniture? { game.furniture.first { $0.id == restyleTarget } }
+    /// Restyling a placed piece is free and also remembers the look for the next one placed.
+    func restyle(_ look: FurnitureLook) {
+        guard let target = restyleTargetPiece else { return }
+        perform { $0.restyle(target.id, look: look) }
+        choose(look, for: target.furnitureID)
+    }
+    func buy(_ id: String) {
+        let before = game.owned[id, default: 0]
+        perform { $0.buy(id) }
+        if game.owned[id, default: 0] > before { startPlacing(id) }
     }
     func hire(_ id: String) { manage { $0.hire(id) } }
     func tick() {
@@ -104,8 +136,10 @@ import OSLog
     func place(column: Int, row: Int) {
         if removing {
             if let item = game.furniture.first(where: { $0.column == column && $0.row == row }) { game.storeFurniture(item.id); save() }
+        } else if restyling {
+            restyleTarget = game.furniture.first(where: { $0.column == column && $0.row == row })?.id ?? restyleTarget
         } else if let selectedFurniture {
-            perform { $0.place(selectedFurniture, column: column, row: row) }
+            perform { $0.place(selectedFurniture, look: look(for: selectedFurniture), column: column, row: row) }
             if game.owned[selectedFurniture, default: 0] == 0 { self.selectedFurniture = nil }
         }
     }

@@ -23,8 +23,9 @@ import XCTest
         XCTAssertTrue(app.buttons["Resume service"].exists)
         capture("winter-snow-warm-interior")
         app.buttons["tabDecorate"].tap()
-        XCTAssertTrue(app.buttons["Buy Mushroom Lamps"].exists)
-        XCTAssertFalse(app.buttons["Buy Mushroom Lamps"].isEnabled, "Paused service still protects decoration purchases")
+        app.buttons["Customise Floor lamp"].tap()
+        XCTAssertTrue(app.buttons["Buy Floor lamp"].waitForExistence(timeout:5))
+        XCTAssertFalse(app.buttons["Buy Floor lamp"].isEnabled, "Paused service still protects decoration purchases")
         capture("detailed-lamps-in-player-catalogue")
     }
     func testAutumnRainAndLeaves() {

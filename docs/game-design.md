@@ -12,7 +12,13 @@ Wages use fair pay bands, with all staff paid during rest. Cats have personaliti
 
 ## Creative identity
 
-Customisation is central to the game: 47 pieces across nine categories, six floors, four wall finishes, coloured signs and names for the café and recipes. Train boards, brown paper, chalkboards and letter boards are all represented. Purchased furniture remains owned when stored; finishes and rearrangement are free. There is no aesthetic score or best style. Tables affect seating; energy and skill affect throughput. Clear reserved aisles prevent blocked paths.
+Customisation is central to the game. The player builds the café they want, then keeps changing it.
+
+Every piece of furniture comes in styles and colourways that suit that particular thing. There are 24 pieces across nine categories, over a thousand looks in all. Bookshelves come very neat, neat, slightly messy, stacked and leaning, rainbow sorted, with trinkets, or leather-bound, in eight woods and eight painted finishes. Small and large potted plants share eight kinds of leaves (monstera, fern, olive, wildflowers, trailing ivy, cactus, snake plant, parlour palm) and nine pots, including a woven basket and speckled stoneware. Tables come in wood (bistro, farmhouse, picnic bench), stone (terrazzo, marble, mosaic) or under a cloth (plain linen, gingham, little flowers, lace edge, ticking stripe). Chairs include wooden chairs, stools, armchairs in ten fabrics, wicker and mushroom chairs. Lamps come as floor or side-table lamps with different shades. Wall art includes framed prints, gallery trios, bunting and clocks. There are bakery counters and pastry cases, rectangular and round rugs, and menu boards (train board, brown paper, chalkboard, letter board, doodled specials) and noticeboards.
+
+Floors are a pattern and then a colourway: wood planks in seven woods, basketweave parquet, checkerboards in eight colour pairs, polished concrete, terrazzo, quarry tile and cosy carpet. Walls work the same way: twelve paints, pinstripes, wide stripes, polka dots, floral sprigs, gingham, harlequin, wood panelling, painted wainscot, exposed brick and subway tile. The catalogue shows real swatches drawn by the same painter as the room.
+
+The player chooses a look before buying, can change it in the placement dock before tapping a tile, and can restyle any placed piece for free with Restyle a piece. Purchased furniture is owned per piece and remains owned when stored; a stored piece takes whatever look is chosen when it is placed again. Finishes, restyling and rearrangement are free. Coloured signs and names for the café and recipes complete the identity. There is no aesthetic score or best style. Tables affect seating; energy and skill affect throughput. Clear reserved aisles prevent blocked paths.
 
 ## Progression
 
@@ -40,7 +46,7 @@ Clear, cloudy, rainy, snowy and breezy forecasts are shared across the neighbour
 
 Rain and snow are clipped to outdoor views. Periodic gusts move foliage and carry autumn leaves; quieter intervals separate gusts. Reduce Motion keeps scenery static. Service pause freezes the visual weather, while preparation has ambient movement without running the simulation. Cooler outdoor and evening tones contrast with warm material highlights. Placed lamps cast pixel-stepped pools of light inside the room; lamps in the catalogue or inventory do not light the café. Weather never adds decorations to the player's café.
 
-Furniture keeps its existing identity, ownership, position and customisation. Wood grain, book spines and pages, wicker weave, velvet tufting, terrazzo chips, rug fibres, ceramic edges and plant highlights add material detail. Lamp and plant variants have distinct silhouettes; art and menu boards have more specific designs. These details appear consistently in catalogue portraits and the room, on the same pixel grid.
+Saves from the original 47-piece catalogue migrate on load: each original piece becomes the closest customisable piece and look, keeping its position, and stored counts move to the new piece. Old floor and wallpaper names map to their matching pattern and colourway. Wood grain, book spines and pages, wicker weave, velvet tufting, terrazzo chips, rug fibres, ceramic edges and plant highlights add material detail. Lamp and plant variants have distinct silhouettes; art and menu boards have more specific designs. These details appear consistently in catalogue portraits and the room, on the same pixel grid.
 
 The interior palette centres on caramel oak, toasted cream, chestnut trim, baked-clay curtains and soft olive accents. Coloured finishes remain distinct and player-selected. The interface uses warm parchment and brown ink to sit comfortably over the scene.
 

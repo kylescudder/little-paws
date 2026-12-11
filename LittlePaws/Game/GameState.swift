@@ -27,6 +27,21 @@ struct PlacedFurniture: Identifiable, Codable, Sendable {
     var column: Int
     var row: Int
     var rotated = false
+    /// The chosen style and colourway. Missing in saves from before customisable pieces.
+    var style: String?
+    var palette: String?
+    init(furnitureID: String, column: Int, row: Int, look: FurnitureLook? = nil) {
+        self.furnitureID = furnitureID
+        self.column = column
+        self.row = row
+        style = look?.style
+        palette = look?.palette
+    }
+    var item: Furniture { Furniture.find(furnitureID) }
+    var look: FurnitureLook {
+        if style == nil, palette == nil, let legacy = LegacyDecor.furniture[furnitureID] { return .init(style: legacy.style, palette: legacy.palette) }
+        return item.validLook(style: style, palette: palette)
+    }
 }
 struct DayReport: Codable, Sendable {
     var day: Int
@@ -59,22 +74,24 @@ struct GameState: Codable, Sendable {
     var tick = 0
     var coins = 900
     var reputation = 0
-    var floorID = "oak"
-    var wallpaper = "Buttermilk"
+    var floorID = "planks.honey"
+    var wallpaper = "pinstripe.buttermilk"
     var staff = Array(CatStaff.candidates.prefix(2))
     var menu = Recipe.all.filter { $0.unlock == 1 }.map { MenuItem(id: $0.id, name: $0.name, price: $0.price) }
     var stock = Ingredient.all.map { StockBatch(ingredient: $0.id, quantity: 14, expires: $0.shelfLife + 1, quality: 1) }
     var deliveries: [Delivery] = []
     var furniture: [PlacedFurniture] = [
-        .init(furnitureID: "Tables-0", column: 2, row: 2),
-        .init(furnitureID: "Tables-2", column: 5, row: 2),
-        .init(furnitureID: "Tables-0", column: 2, row: 4),
-        .init(furnitureID: "Tables-3", column: 5, row: 4),
-        .init(furnitureID: "Lamps-0", column: 8, row: 2),
-        .init(furnitureID: "Plants-0", column: 8, row: 4),
-        .init(furnitureID: "Wall art-0", column: 0, row: 0),
-        .init(furnitureID: "Menu boards-0", column: 3, row: 0)
+        .init(furnitureID: "wood-table", column: 2, row: 2, look: .init(style: "bistro", palette: "honey")),
+        .init(furnitureID: "wood-table", column: 5, row: 2, look: .init(style: "bistro", palette: "sage")),
+        .init(furnitureID: "wood-table", column: 2, row: 4, look: .init(style: "bistro", palette: "honey")),
+        .init(furnitureID: "stone-table", column: 5, row: 4, look: .init(style: "terrazzo", palette: "pink")),
+        .init(furnitureID: "floor-lamp", column: 8, row: 2, look: .init(style: "mushroom", palette: "terracotta")),
+        .init(furnitureID: "plant-large", column: 8, row: 4, look: .init(style: "monstera", palette: "terracotta")),
+        .init(furnitureID: "framed-print", column: 0, row: 0, look: .init(style: "cat", palette: "walnut")),
+        .init(furnitureID: "menu-board", column: 3, row: 0, look: .init(style: "train", palette: "walnut"))
     ]
+    var floor: SurfaceFinish { FloorStyle.resolve(floorID) }
+    var wall: SurfaceFinish { WallStyle.resolve(wallpaper) }
     var owned: [String: Int] = [:]
     var report = DayReport(day: 1)
     var history: [DayReport] = []
@@ -283,7 +300,7 @@ struct GameState: Codable, Sendable {
         owned[id, default: 0] += 1
         return nil
     }
-    mutating func place(_ id: String, column: Int, row: Int) -> String? {
+    mutating func place(_ id: String, look: FurnitureLook? = nil, column: Int, row: Int) -> String? {
         guard phase == .preparation else { return "Decorate before opening." }
         guard (0..<Self.columns).contains(column), (0..<Self.rows).contains(row) else { return "Choose a spot inside the café." }
         guard owned[id, default: 0] > 0 else { return "Choose a piece from your collection first." }
@@ -297,8 +314,37 @@ struct GameState: Codable, Sendable {
             guard row > 1 else { return "Choose a spot on the café floor." }
         }
         owned[id, default: 0] -= 1
-        furniture.append(.init(furnitureID: id, column: column, row: row))
+        furniture.append(.init(furnitureID: id, column: column, row: row, look: item.validLook(style: look?.style, palette: look?.palette)))
         return nil
+    }
+    /// Repainting, re-covering and rearranging what is already yours is always free.
+    mutating func restyle(_ placedID: String, look: FurnitureLook) -> String? {
+        guard phase == .preparation else { return "Decorate before opening." }
+        guard let index = furniture.firstIndex(where: { $0.id == placedID }) else { return "Choose a piece in your café first." }
+        let valid = furniture[index].item.validLook(style: look.style, palette: look.palette)
+        furniture[index].style = valid.style
+        furniture[index].palette = valid.palette
+        return nil
+    }
+    mutating func setFloor(_ id: String) { floorID = FloorStyle.resolve(id).id }
+    mutating func setWall(_ id: String) { wallpaper = WallStyle.resolve(id).id }
+    /// Rewrites pieces, floors and walls saved before every piece had styles and colourways.
+    /// Each placed piece keeps its position and the closest matching look; stored pieces keep their count.
+    mutating func migrateLegacyDecor() {
+        for index in furniture.indices {
+            guard let legacy = LegacyDecor.furniture[furniture[index].furnitureID] else { continue }
+            let look = furniture[index].look
+            furniture[index].furnitureID = legacy.piece
+            furniture[index].style = look.style
+            furniture[index].palette = look.palette
+        }
+        for (id, count) in owned {
+            guard let legacy = LegacyDecor.furniture[id] else { continue }
+            owned[id] = nil
+            if count > 0 { owned[legacy.piece, default: 0] += count }
+        }
+        floorID = floor.id
+        wallpaper = wall.id
     }
     mutating func storeFurniture(_ id: String) {
         guard phase == .preparation, let item = furniture.first(where: { $0.id == id }) else { return }

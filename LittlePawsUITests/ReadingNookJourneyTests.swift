@@ -26,14 +26,15 @@ import XCTest
         app.buttons["Chairs"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Comfy · reading nook by a lamp"].firstMatch.waitForExistence(timeout:5))
         capture("comfy-chairs-in-catalogue")
-        app.buttons["Buy Velvet Chairs"].tap()
-        XCTAssertTrue(app.staticTexts["Placing Velvet"].waitForExistence(timeout:5))
+        app.buttons["Customise Armchair"].tap()
+        app.buttons["Buy Armchair"].tap()
+        XCTAssertTrue(app.staticTexts["Placing Armchair"].waitForExistence(timeout:5))
         let frame=floor.frame
         let scale=max(frame.width/500,frame.height/310)
         // Column 7, row 3 sits diagonally beside the starting lamp at column 8, row 2.
         floor.coordinate(withNormalizedOffset:.zero).withOffset(CGVector(dx:(frame.width-500*scale)/2+360*scale,dy:(frame.height-310*scale)/2+208*scale)).tap()
         XCTAssertTrue(floor.label.contains("1 reading nook,"))
-        XCTAssertFalse(app.staticTexts["Placing Velvet"].exists)
+        XCTAssertFalse(app.staticTexts["Placing Armchair"].exists)
         capture("open-book-waits-in-the-lamplit-chair")
     }
     func testReadersSettleInLamplitChairsDuringRainyService() {
