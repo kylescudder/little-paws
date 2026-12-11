@@ -5,6 +5,7 @@ A warm pixel-art café management game for iPhone and iPad, played in landscape.
 ## Features
 
 - Full-screen café with floating HUD and management panels; tap the counter, cats, or supply jars to manage them. Pan and pinch to look around.
+- Calendar-driven seasonal gardens, saved one-to-three-day weather spells, rain, snow and intermittent breezes. Warm lamp light and detailed pixel materials; weather stays outside and decorations stay player-chosen.
 - Prepare → open → review: five-minute service days, pause and 1×/2×/4× speeds.
 - Six recipes, custom names and prices, ingredient consumption, perishable stock, storage capacity, and two suppliers with different delivery times and quality.
 - Eight photo-inspired cat friends: Ollie, Freddie, Eddie, Echo, Snips, Duffy, Charlie and Sal, welcomed in that order as goodwill grows. Distinct pixel coats, favourite roles, fair pay bands, paid rest, training, and accessories. No firing or wage squeezing.

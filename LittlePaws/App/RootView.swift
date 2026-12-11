@@ -75,8 +75,8 @@ struct RootView: View {
             .font(.system(size: 13, design: .rounded))
             .overlay { if store.game.phase == .review { reportOverlay } }
         }
-        .onReceive(timer) { _ in if scenePhase == .active { store.tick() } }
-        .onChange(of: scenePhase) { _, phase in if phase != .active { store.paused = true; store.save() } }
+        .onReceive(timer) { _ in if scenePhase == .active { store.refreshCalendar(); store.tick() } }
+        .onChange(of: scenePhase) { _, phase in if phase != .active { store.paused = true; store.save() } else { store.refreshCalendar() } }
         .onChange(of: store.selectedFurniture) { _, selected in if selected != nil { panel = nil } }
         .onChange(of: store.removing) { _, removing in if removing { panel = nil } }
         .onChange(of: store.neighborhood.activeID) { _, _ in camera = CafeCamera() }
@@ -107,7 +107,9 @@ struct RootView: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text("Day \(store.game.day) · \(store.game.phase == .preparation ? "A fresh start" : store.game.clock)")
                     .font(.system(size: 11, weight: .bold, design: .rounded))
-                Text(store.game.phase == .preparation ? "Getting cozy · Level \(store.game.level)" : "\(store.game.report.served) happy visits · Level \(store.game.level)")
+                Label("\(store.season.rawValue) · \(store.weather.kind.label) · Level \(store.game.level)", systemImage:store.weather.kind.symbol)
+                    .accessibilityIdentifier("weatherStatus")
+                    .accessibilityValue("\(store.weather.daysRemaining) café \(store.weather.daysRemaining == 1 ? "day" : "days") in this weather spell")
                     .font(.system(size: 9, design: .rounded)).foregroundStyle(Color.moss)
             }.padding(.horizontal, 11).frame(height: 44).floatingPaper(radius: 12)
             if store.game.phase == .service {

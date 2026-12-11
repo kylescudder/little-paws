@@ -52,6 +52,7 @@ struct Neighborhood: Codable, Sendable {
     var tick = 0
     var locations = [CafeLocation(id: "home", state: GameState())]
     var milestones: [String] = []
+    var weather: CafeWeather?
     var goodwill: Int { locations.reduce(0) { $0 + $1.state.reputation } }
     var activeIndex: Int { locations.firstIndex { $0.id == activeID } ?? 0 }
     var welcomedCatIDs: Set<String> { Set(locations.flatMap { $0.state.staff.map(\.id) }) }
@@ -298,8 +299,9 @@ struct Neighborhood: Codable, Sendable {
             if tick >= GameState.dayLength { phase = .review; awardMilestones() }
         }
     }
-    mutating func nextDay() {
+    mutating func nextDay(season: CafeSeason = .summer) {
         guard phase == .review else { return }
+        weather?.advance(season: season)
         for i in locations.indices {
             locations[i].state.nextDay()
             locations[i].operating = false
