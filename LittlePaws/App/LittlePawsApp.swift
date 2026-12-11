@@ -31,6 +31,22 @@ import SwiftUI
                 store.neighborhood.locations[0].operating = true
                 store.paused = true
             }
+            if ProcessInfo.processInfo.arguments.contains("-reading-nook-fixture") {
+                // Two comfy chairs beside the starting lamp, one far from any light.
+                store.game.furniture += [
+                    .init(furnitureID: "Chairs-1", column: 7, row: 2),
+                    .init(furnitureID: "Chairs-3", column: 9, row: 3),
+                    .init(furnitureID: "Chairs-4", column: 0, row: 3)
+                ]
+                store.save()
+            }
+            if ProcessInfo.processInfo.arguments.contains("-reading-afternoon") {
+                store.game.phase = .service
+                store.game.tick = 200
+                store.game.report.served = 12
+                store.neighborhood.locations[0].operating = true
+                store.paused = true
+            }
             store.reduceMotionForTesting = ProcessInfo.processInfo.arguments.contains("-reduce-motion-fixture")
             if ProcessInfo.processInfo.arguments.contains("-weather-review") { store.game.phase = .review }
             _store = State(initialValue: store)

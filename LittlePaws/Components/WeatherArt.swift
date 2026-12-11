@@ -16,7 +16,56 @@ struct OutdoorPalette {
     }
 }
 
+enum CafeLighting {
+    /// How deep the unlit corners of the room are. Rain and evening deepen it; lamps and windows cut through.
+    static func shade(weather: WeatherKind, evening: Double) -> Double {
+        let sky = weather == .rain || weather == .cloudy ? 0.1 : weather == .snow ? 0.05 : 0
+        return min(0.76, 0.5 + sky + evening * 0.4)
+    }
+    /// Daylight through the glass fades with clouds and the evening.
+    static func daylight(weather: WeatherKind, evening: Double) -> Double {
+        let sky = weather == .clear ? 1.0 : weather == .windy ? 0.8 : weather == .snow ? 0.65 : 0.45
+        return sky * max(0.15, 1 - evening * 1.4)
+    }
+}
+
 extension PixelPainter {
+    func reader(_ x: Double, _ y: Double, index: Int, time: TimeInterval) {
+        let coats = ["B9A48A","8E8A99","D7A77B"], covers = ["8C4F45","4F6E68","6B5A86"]
+        let coat = coats[index % coats.count], cover = covers[index % covers.count]
+        // A little side table carries the reader's warm drink.
+        rect(x+10,y+4,8,2,"7A5A44"); rect(x+11,y+4,6,1,"9C7859"); rect(x+12,y+6,3,9,"5E4535")
+        rect(x+11,y,5,4,"EFE3CA"); rect(x+16,y+1,1,2,"EFE3CA"); rect(x+11,y,5,1,"6E4A35")
+        for i in 0..<3 {
+            let rise = (time*1.3 + Double(i)/3 + Double(index)*0.4).truncatingRemainder(dividingBy:1)
+            rect(floor(x+12+Double((i+Int(time*2))%2)),floor(y-2-rise*8),1,2,"F6EEDF")
+        }
+        cat(x-10,y-17,color:coat,accessory:"None",scale:0.8)
+        // Lowered eyes: absorbed in the story, not watching the room. An occasional slow blink.
+        let blink = Int(time*0.9 + Double(index)*2.3) % 6 == 0
+        for eye in [x-4.4, x+3.6] {
+            rect(eye,y-8.2,1.6,2.4,coat)
+            rect(eye,y-(blink ? 7.4 : 6.8),1.6,blink ? 0.8 : 1.2,"3E3029")
+        }
+        // The open book rests in the lap, held in both paws.
+        rect(x-7,y,15,6,cover); rect(x-6,y-1,6,5,"F4E8CE"); rect(x+1,y-1,6,5,"EADBBB")
+        rect(x,y-1,1,6,tone(cover,-0.3))
+        for line in 0..<2 { rect(x-5,y+Double(line*2),4,1,"CDBB9D"); rect(x+2,y+Double(line*2),4-Double(line),1,"C5B293") }
+        rect(x-8,y+1,2,2,coat); rect(x+7,y+1,2,2,coat)
+        // Every few seconds a page lifts and turns from right to left.
+        let turn = (time*0.28 + Double(index)*0.37).truncatingRemainder(dividingBy:1)
+        if turn < 0.12 {
+            switch Int(turn/0.04) {
+            case 0: rect(x+1,y-3,6,2,"FBF3DF")
+            case 1: rect(x-1,y-6,3,6,"FBF3DF")
+            default: rect(x-7,y-3,6,2,"FBF3DF")
+            }
+        }
+    }
+    func waitingBook(_ x: Double, _ y: Double) {
+        rect(x-6,y+3,13,4,"7C5442"); rect(x-5,y+2,5,3,"F2E6CA"); rect(x+1,y+2,5,3,"E6D6B5")
+        rect(x,y+2,1,4,"5E3E31"); rect(x+3,y+5,1,3,"B65F5A")
+    }
     func outdoors(in bounds: CGRect, season: CafeSeason, weather: CafeWeather, time: TimeInterval, evening: Double) {
         var ctx = context
         ctx.clip(to: Path(bounds))
@@ -94,11 +143,19 @@ extension PixelPainter {
             }
         }
     }
-    func lightPool(_ x: Double, _ y: Double, width: Double, height: Double, strength: Double) {
+    /// A stepped trapezoid of daylight falling from a window onto the floor.
+    func lightShaft(_ x: Double, top: Double, bottom: Double, topWidth: Double, bottomWidth: Double, strength: Double, color: String) {
+        for y in stride(from:top,to:bottom,by:2) {
+            let t = (y-top)/(bottom-top)
+            let width = floor((topWidth + (bottomWidth-topWidth)*t)/2)*2
+            context.fill(Path(CGRect(x:floor(x-width/2),y:y,width:width,height:2)),with:.color(Color(hex:color).opacity(strength*(1-t*0.55))))
+        }
+    }
+    func lightPool(_ x: Double, _ y: Double, width: Double, height: Double, strength: Double, color: String = "FFCB78") {
         // Quantised scanlines keep the glow on the artwork's pixel grid.
         for band in stride(from:-height/2,to:height/2,by:2) {
             let halfWidth = sqrt(max(0,1-pow(band/(height/2),2))) * width/2
-            context.fill(Path(CGRect(x:floor(x-halfWidth),y:floor(y+band),width:floor(halfWidth*2),height:2)),with:.color(Color(hex:"FFCB78").opacity(strength)))
+            context.fill(Path(CGRect(x:floor(x-halfWidth),y:floor(y+band),width:floor(halfWidth*2),height:2)),with:.color(Color(hex:color).opacity(strength)))
         }
     }
 }

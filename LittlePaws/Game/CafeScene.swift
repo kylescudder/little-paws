@@ -67,7 +67,7 @@ struct CafeScene: View {
                 Button("Meet the cats") { onRoomTap(.team) }
                 Button("Check pantry") { onRoomTap(.pantry) }
             }
-            .accessibilityLabel("\(store.game.cafeName) café floor, \(store.game.seats) seats, \(store.game.furniture.count) decorations, \(store.season.rawValue), \(store.weather.kind.label) outside")
+            .accessibilityLabel("\(store.game.cafeName) café floor, \(store.game.seats) seats, \(store.game.furniture.count) decorations, \(store.game.readingNooks.count) reading \(store.game.readingNooks.count == 1 ? "nook" : "nooks"), \(store.season.rawValue), \(store.weather.kind.label) outside")
             .accessibilityHint(store.selectedFurniture == nil ? "Drag to look around, pinch to zoom. Choose Decorate to arrange furniture" : "Tap an empty floor tile to place your furniture")
         }
     }
@@ -195,35 +195,56 @@ struct CafeScene: View {
                 if i == 0 && game.phase == .service { p.text("♥",x+10,y-5,size:11,color:"B97B78") }
             }
         }
+        // Readers sink into lamplit comfy chairs; in the morning an open book keeps their place.
+        for (index, nook) in game.readingNooks.enumerated() {
+            let x = 52+Double(nook.column)*44, y = 115+Double(nook.row)*31
+            if game.readerIsSeated(index) && (store.location.operating || game.phase == .review) {
+                p.reader(x,y,index:index,time:time)
+            } else if game.phase == .preparation { p.waitingBook(x,y) }
+        }
         // Entrance mat, front wall edges and welcome steps.
         p.rect(342,259,76,20,"A58B6A"); p.rect(346,262,68,14,"C4AE84"); p.text("come get cozy",380,270,size:6)
         p.rect(20,282,320,8,"9F7B55"); p.rect(420,282,60,8,"9F7B55")
         p.rect(20,30,10,258,"A7835E"); p.rect(470,30,10,258,"A7835E")
         p.rect(24,30,3,249,"C1A179"); p.rect(472,30,3,249,"C1A179")
         p.rect(342,282,76,6,"D3B68B"); p.rect(348,288,64,5,"BCA77F")
-        // Toasted-cream walls and amber bounce light make a shelter against the blue-grey rain.
-        // Cut out the glass so the indoor warmth never washes over the outdoor weather.
+        // The room is dim by default so light has somewhere to fall. A darkness layer covers the
+        // interior, then windows and placed lamps erase stepped pools from it. The glass is cut out
+        // so indoor shade never washes over the cool weather outside.
         var interior = Path(CGRect(x:30,y:35,width:440,height:247))
         for x in [86.0,217.0] { interior.addRect(CGRect(x:x,y:46,width:53,height:41)) }
         var lightContext = p.context
         lightContext.clip(to:interior,style:FillStyle(eoFill:true))
         let lighting = PixelPainter(context:lightContext)
-        let rainy = weather.kind == .rain || weather.kind == .cloudy
-        let shade = (rainy ? 0.18 : 0.065) + evening*0.18
-        lightContext.fill(interior,with:.color(Color(hex:"50363B").opacity(shade)))
-        lightContext.fill(interior,with:.color(Color(hex:"EDAA57").opacity(rainy ? 0.09 : 0.045)))
-        // The window glow is daylight; the richer, local pools belong only to placed lamps.
-        for x in [110.0,241.0] { lighting.lightPool(x,112,width:73,height:25,strength:weather.kind == .clear ? 0.10 : 0.025) }
-        for placed in game.furniture where Furniture.find(placed.furnitureID).category == .lamps {
-            let xx = 52+Double(placed.column)*44
-            let yy = placed.row == 0 ? 83.0 : 115+Double(placed.row)*31
-            let warmth = rainy ? 1.35 : 1.0
-            lighting.lightPool(xx,yy+4,width:112,height:60,strength:0.07*warmth)
-            lighting.lightPool(xx,yy+4,width:82,height:40,strength:0.11*warmth)
-            lighting.lightPool(xx,yy+3,width:48,height:23,strength:0.11*warmth)
-            lighting.lightPool(xx,yy-22,width:56,height:40,strength:0.075*warmth)
-            lighting.lightPool(xx,yy-22,width:32,height:24,strength:0.12*warmth)
-            lighting.lightPool(xx,yy-20,width:16,height:11,strength:0.19)
+        let lamps = game.furniture.filter { Furniture.find($0.furnitureID).category == .lamps }.map {
+            (x: 52+Double($0.column)*44, y: 115+Double($0.row)*31)
+        }
+        let shade = CafeLighting.shade(weather:weather.kind,evening:evening)
+        let daylight = CafeLighting.daylight(weather:weather.kind,evening:evening)
+        lightContext.drawLayer { layer in
+            layer.fill(interior,with:.color(Color(hex:"150E1A").opacity(shade)))
+            layer.blendMode = .destinationOut
+            let mask = PixelPainter(context:layer)
+            for x in [112.5,243.5] {
+                mask.lightPool(x,66,width:96,height:66,strength:daylight*0.4,color:"000000")
+                mask.lightShaft(x,top:94,bottom:166,topWidth:58,bottomWidth:96,strength:daylight*0.6,color:"000000")
+                mask.lightShaft(x,top:94,bottom:140,topWidth:44,bottomWidth:66,strength:daylight*0.35,color:"000000")
+            }
+            for lamp in lamps {
+                for (w,h,a) in [(176.0,100.0,0.28),(132.0,74.0,0.36),(92.0,52.0,0.44),(54.0,30.0,0.55)] {
+                    mask.lightPool(lamp.x,lamp.y+4,width:w,height:h,strength:a,color:"000000")
+                }
+                mask.lightPool(lamp.x,lamp.y-22,width:64,height:48,strength:0.45,color:"000000")
+                mask.lightPool(lamp.x,lamp.y-22,width:34,height:26,strength:0.7,color:"000000")
+            }
+        }
+        // Warm amber spills only where a lamp actually stands, brightest at the shade.
+        for lamp in lamps {
+            lighting.lightPool(lamp.x,lamp.y+4,width:120,height:68,strength:0.06)
+            lighting.lightPool(lamp.x,lamp.y+4,width:84,height:46,strength:0.08)
+            lighting.lightPool(lamp.x,lamp.y+3,width:48,height:26,strength:0.1)
+            lighting.lightPool(lamp.x,lamp.y-22,width:44,height:32,strength:0.12)
+            lighting.lightPool(lamp.x,lamp.y-21,width:18,height:12,strength:0.32,color:"FFE7B0")
         }
         if store.selectedFurniture != nil || store.removing {
             for row in 0..<6 { for col in 0..<10 {
