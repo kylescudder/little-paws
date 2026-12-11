@@ -143,19 +143,20 @@ final class SimulationTests: XCTestCase {
     }
     func testTrainingCostsCoinsIncreasesSkillAndRecordsInvestment() {
         var game=GameState()
-        XCTAssertNil(game.train("miso"))
+        XCTAssertNil(game.train("ollie"))
         XCTAssertEqual(game.staff[0].skill,2)
         XCTAssertEqual(game.coins,855)
         XCTAssertEqual(game.report.investments,45)
         game.staff[0].skill=5
-        XCTAssertNotNil(game.train("miso"))
+        XCTAssertNotNil(game.train("ollie"))
         XCTAssertEqual(game.coins,855)
     }
     func testHiringDoesNotDuplicateCats() {
         var game=GameState()
-        XCTAssertNil(game.hire("pepper"))
+        game.reputation=12
+        XCTAssertNil(game.hire("eddie"))
         XCTAssertEqual(game.staff.count,3)
-        XCTAssertNotNil(game.hire("pepper"))
+        XCTAssertNotNil(game.hire("eddie"))
         XCTAssertEqual(game.staff.count,3)
     }
     func testDecorPurchasePlacementStorageConservesOwnership() {
@@ -188,9 +189,9 @@ final class SimulationTests: XCTestCase {
         var game=GameState()
         _ = game.open()
         XCTAssertNotNil(game.order("beans",quantity:5,artisan:false))
-        XCTAssertNotNil(game.hire("pepper"))
+        XCTAssertNotNil(game.hire("eddie"))
         XCTAssertNotNil(game.buy("Lamps-1"))
-        XCTAssertNotNil(game.train("miso"))
+        XCTAssertNotNil(game.train("ollie"))
     }
     func testProgressionAddsRecipesAtNextMorning() {
         var game=GameState()
@@ -215,7 +216,8 @@ final class SimulationTests: XCTestCase {
         var game=GameState()
         game.cafeName="The Tiny Teapot"
         game.floorID="rose"
-        _ = game.hire("pepper")
+        game.reputation=12
+        _ = game.hire("eddie")
         _ = game.order("beans",quantity:5,artisan:true)
         _ = game.buy("Lamps-1")
         _ = game.place("Lamps-1",column:7,row:3)

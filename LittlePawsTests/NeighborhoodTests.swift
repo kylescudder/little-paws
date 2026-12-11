@@ -83,32 +83,32 @@ final class NeighborhoodTests: XCTestCase {
         _ = world.expand("bookshop")
         world.locations[0].state.staff[1].skill = 4
         world.locations[0].state.staff[1].accessory = "Bow"
-        XCTAssertNil(world.transfer("mochi",to:"bookshop"))
-        XCTAssertFalse(world.locations[0].state.staff.contains{$0.id=="mochi"})
-        let moved = world.locations[1].state.staff.first{$0.id=="mochi"}
+        XCTAssertNil(world.transfer("freddie",to:"bookshop"))
+        XCTAssertFalse(world.locations[0].state.staff.contains{$0.id=="freddie"})
+        let moved = world.locations[1].state.staff.first{$0.id=="freddie"}
         XCTAssertEqual(moved?.skill,4)
         XCTAssertEqual(moved?.accessory,"Bow")
     }
     func testPromotionsRequireTrainingPayComfortWageAndCanStepDown() {
         var world = established()
-        XCTAssertNotNil(world.promote("miso"))
+        XCTAssertNotNil(world.promote("ollie"))
         world.locations[0].state.staff[0].skill = 2
         let coins = world.coins
-        XCTAssertNil(world.promote("miso"))
+        XCTAssertNil(world.promote("ollie"))
         XCTAssertEqual(world.coins,coins-60)
-        XCTAssertEqual(world.locations[0].managerID,"miso")
+        XCTAssertEqual(world.locations[0].managerID,"ollie")
         XCTAssertEqual(world.activeGame.staff[0].role,"Manager")
         XCTAssertGreaterThanOrEqual(world.activeGame.staff[0].payBand,1)
-        XCTAssertNotNil(world.promote("miso"))
+        XCTAssertNotNil(world.promote("ollie"))
         _ = world.expand("bookshop")
-        XCTAssertNotNil(world.transfer("miso",to:"bookshop"))
+        XCTAssertNotNil(world.transfer("ollie",to:"bookshop"))
         world.stepDown()
-        XCTAssertNil(world.transfer("miso",to:"bookshop"))
+        XCTAssertNil(world.transfer("ollie",to:"bookshop"))
     }
     func testManagerOrdersOnlyMenuIngredientsWithinCumulativeBudget() {
         var world = established()
         world.locations[0].state.staff[0].skill = 2
-        _ = world.promote("miso")
+        _ = world.promote("ollie")
         world.locations[0].state.stock = []
         world.locations[0].state.menu = [.init(id:"tea",name:"Tea",price:9)]
         world.locations[0].policy.dailyBudget = 20
@@ -126,7 +126,7 @@ final class NeighborhoodTests: XCTestCase {
     func testManagerRespectsCapacityPendingStockAndZeroBudget() {
         var world = established()
         world.locations[0].state.staff[0].skill = 2
-        _ = world.promote("miso")
+        _ = world.promote("ollie")
         world.locations[0].state.stock = []
         world.locations[0].state.menu = [.init(id:"tea",name:"Tea",price:9)]
         world.locations[0].policy.dailyBudget = 0
@@ -145,7 +145,7 @@ final class NeighborhoodTests: XCTestCase {
     func testPremiumManagerBuysLocalBridgeAndFutureDelivery() {
         var world = established()
         world.locations[0].state.staff[0].skill = 2
-        _ = world.promote("miso")
+        _ = world.promote("ollie")
         world.locations[0].state.stock = []
         world.locations[0].state.menu = [.init(id:"tea",name:"Tea",price:9)]
         world.locations[0].policy.premiumSupplier = true
@@ -157,7 +157,7 @@ final class NeighborhoodTests: XCTestCase {
     func testManagerAssignsFavouriteJobsAndGivesTiredCatsPaidRest() {
         var world = established()
         world.locations[0].state.staff[0].skill = 2
-        _ = world.promote("miso")
+        _ = world.promote("ollie")
         world.locations[0].state.staff[0].resting = true
         world.locations[0].state.staff[1].energy = 25
         world.locations[0].state.staff[1].role = "Host"
@@ -220,8 +220,8 @@ final class NeighborhoodTests: XCTestCase {
         var world = managedPair()
         _ = world.openDay()
         XCTAssertNotNil(world.expand("garden"))
-        XCTAssertNotNil(world.transfer("mochi",to:"bookshop"))
-        XCTAssertNotNil(world.promote("miso"))
+        XCTAssertNotNil(world.transfer("freddie",to:"bookshop"))
+        XCTAssertNotNil(world.promote("ollie"))
     }
     func testMilestoneRewardsAreGrantedOnceAndPlayContinues() {
         var world = managedPair()
@@ -239,7 +239,7 @@ final class NeighborhoodTests: XCTestCase {
     func testRegularFriendshipAwardsOwnedArtOnceAfterThreeVisits() {
         var world = managedPair()
         world.locations[0].state.staff[0].skill = 2
-        _ = world.promote("miso")
+        _ = world.promote("ollie")
         for _ in 0..<4 {
             XCTAssertNil(world.openDay())
             world.advance(300)
@@ -253,7 +253,7 @@ final class NeighborhoodTests: XCTestCase {
     func testTiredManagerCanRestWhenAnotherCatCanCover() {
         var world = established()
         world.locations[0].state.staff[0].skill = 2
-        _ = world.promote("miso")
+        _ = world.promote("ollie")
         world.locations[0].state.staff[0].energy = 20
         world.prepareManager(at:0)
         XCTAssertTrue(world.activeGame.staff[0].resting)

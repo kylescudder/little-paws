@@ -54,9 +54,12 @@ struct Neighborhood: Codable, Sendable {
     var milestones: [String] = []
     var goodwill: Int { locations.reduce(0) { $0 + $1.state.reputation } }
     var activeIndex: Int { locations.firstIndex { $0.id == activeID } ?? 0 }
+    var welcomedCatIDs: Set<String> { Set(locations.flatMap { $0.state.staff.map(\.id) }) }
     var unassignedCats: [CatStaff] {
-        let employed = Set(locations.flatMap { $0.state.staff.map(\.id) })
-        return CatStaff.candidates.filter { !employed.contains($0.id) }
+        CatStaff.candidates.filter { !welcomedCatIDs.contains($0.id) }
+    }
+    func recruitmentMessage(for cat: CatStaff) -> String? {
+        cat.recruitmentMessage(welcomedIDs: welcomedCatIDs, goodwill: goodwill)
     }
     var activeGame: GameState {
         get {
@@ -77,6 +80,28 @@ struct Neighborhood: Codable, Sendable {
         phase = legacy.phase
         tick = legacy.tick
         locations = [.init(id: "home", state: legacy, operating: legacy.phase == .service)]
+        migrateLegacyStaff()
+    }
+    /// Change identity metadata only; keep every employed cat's care, training and assignment.
+    mutating func migrateLegacyStaff() {
+        let legacyIDs = ["miso", "mochi", "pepper", "clover", "pudding", "fig", "biscuit", "maple"]
+        var employed = welcomedCatIDs
+        for location in locations.indices {
+            for index in locations[location].state.staff.indices {
+                let oldID = locations[location].state.staff[index].id
+                guard let position = legacyIDs.firstIndex(of: oldID) else { continue }
+                let identity = CatStaff.candidates[position]
+                // A mixed save can already contain the replacement. Keep its older friend too.
+                guard !employed.contains(identity.id) else { continue }
+                locations[location].state.staff[index].id = identity.id
+                locations[location].state.staff[index].name = identity.name
+                locations[location].state.staff[index].personality = identity.personality
+                locations[location].state.staff[index].color = identity.color
+                locations[location].state.staff[index].favorite = identity.favorite
+                if locations[location].managerID == oldID { locations[location].managerID = identity.id }
+                employed.insert(identity.id)
+            }
+        }
     }
     mutating func visit(_ id: String) -> String? {
         guard locations.contains(where: { $0.id == id }) else { return "That café isn't open yet." }
@@ -88,7 +113,13 @@ struct Neighborhood: Codable, Sendable {
         guard !locations.contains(where: { $0.id == id }), let site = CafeSite.all.first(where: { $0.id == id }) else { return "That café already belongs to your neighbourhood." }
         guard goodwill >= site.goodwill else { return "Build \(site.goodwill) neighbourhood goodwill to unlock this spot." }
         guard coins >= site.price else { return "Save \(site.price) coins to furnish and open this café." }
-        let friends = Array(unassignedCats.prefix(2))
+        var welcomed = welcomedCatIDs
+        var friends: [CatStaff] = []
+        for cat in unassignedCats.prefix(2) {
+            guard cat.recruitmentMessage(welcomedIDs: welcomed, goodwill: goodwill) == nil else { break }
+            friends.append(cat)
+            welcomed.insert(cat.id)
+        }
         coins -= site.price
         locations[activeIndex].state.report.investments += site.price
         var state = GameState()
@@ -119,7 +150,7 @@ struct Neighborhood: Codable, Sendable {
     mutating func hire(_ id: String) -> String? {
         guard unassignedCats.contains(where: { $0.id == id }) else { return "This cat already works at one of your cafés. Move them through Places." }
         var state = activeGame
-        let error = state.hire(id)
+        let error = state.hire(id, welcomedIDs: welcomedCatIDs, goodwill: goodwill)
         activeGame = state
         return error
     }

@@ -7,7 +7,7 @@ A warm pixel-art café management game for iPhone and iPad, played in landscape.
 - Full-screen café with floating HUD and management panels; tap the counter, cats, or supply jars to manage them. Pan and pinch to look around.
 - Prepare → open → review: five-minute service days, pause and 1×/2×/4× speeds.
 - Six recipes, custom names and prices, ingredient consumption, perishable stock, storage capacity, and two suppliers with different delivery times and quality.
-- Twelve named cat staff with favourite roles, fair pay bands, paid rest, training, and accessories. No firing or wage squeezing.
+- Eight photo-inspired cat friends: Ollie, Freddie, Eddie, Echo, Snips, Duffy, Charlie and Sal, welcomed in that order as goodwill grows. Distinct pixel coats, favourite roles, fair pay bands, paid rest, training, and accessories. No firing or wage squeezing.
 - 47 furniture pieces across nine categories: tables, chairs, lamps, plants, art, shelves, counters, rugs, and menu boards. Free storing and rearranging, six floor finishes, four wallpapers, custom café name and sign colours.
 - Three independent cafés: your original café, The Reading Nook, and Clover Garden, with a shared purse and synchronized days.
 - Cat managers with supply budgets, stock targets, supplier choices, favourite-job assignments, paid-rest scheduling and automatic opening while you visit elsewhere.
