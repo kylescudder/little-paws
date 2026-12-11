@@ -217,6 +217,10 @@ struct RootView: View {
                     if store.game.report.investments > 0 { Text("Furniture & training: \(store.game.report.investments) coins").font(.system(size:11,design:.rounded)) }
                     Text("Day balance: \(store.game.report.profit >= 0 ? "+" : "")\(store.game.report.profit) coins")
                         .font(.system(size:13,weight:.bold,design:.rounded))
+                    if !store.game.readingNooks.isEmpty {
+                        let readers = store.game.readingNooks.count
+                        Text(readers == 1 ? "A reader stayed all afternoon in your lamplit nook." : "\(readers) readers stayed all afternoon in your lamplit nooks.").font(.system(size:11,design:.rounded))
+                    }
                     if store.game.report.missed > 0 { Text("\(store.game.report.missed) orders couldn't be served. Check stock and prices tomorrow.").font(.system(size:11,design:.rounded)).multilineTextAlignment(.center) }
                     if store.game.report.grant > 0 { Text("The neighbourhood fund sent \(store.game.report.grant) coins to help you along.").font(.system(size:11,design:.rounded)) }
                     if store.neighborhood.locations.count > 1 {

@@ -90,6 +90,21 @@ struct GameState: Codable, Sendable {
         let minutes = 540 + tick * 9 / 5
         return String(format: "%02d:%02d", minutes / 60, minutes % 60)
     }
+    static let maxReaders = 3
+    static let readerRefillDelay = 110
+    /// A comfy chair becomes a reading nook when a placed lamp shares or touches its tile.
+    var readingNooks: [PlacedFurniture] {
+        let lamps = furniture.filter { Furniture.find($0.furnitureID).category == .lamps }
+        let nooks = furniture.filter { chair in
+            Furniture.find(chair.furnitureID).isComfy && chair.row > 1 &&
+                lamps.contains { abs($0.column - chair.column) <= 1 && abs($0.row - chair.row) <= 1 }
+        }
+        return Array(nooks.sorted { ($0.row, $0.column) < ($1.row, $1.column) }.prefix(Self.maxReaders))
+    }
+    static func readerArrival(_ index: Int) -> Int { 40 + index * 35 }
+    func readerIsSeated(_ index: Int) -> Bool {
+        (phase == .service && tick >= Self.readerArrival(index)) || (phase == .review && report.served > 0)
+    }
     func quantity(_ ingredient: String) -> Int { stock.filter { $0.ingredient == ingredient && $0.expires > day }.reduce(0) { $0 + $1.quantity } }
     func available(_ recipe: Recipe) -> Int { recipe.ingredients.map { quantity($0.key) / $0.value }.min() ?? 0 }
     mutating func note(_ text: String) { journal.insert(text, at: 0); journal = Array(journal.prefix(30)) }
@@ -114,6 +129,9 @@ struct GameState: Codable, Sendable {
                 }
             }
             if tick % 8 == 0 { serve() }
+            for index in readingNooks.indices where tick == Self.readerArrival(index) || tick == Self.readerArrival(index) + Self.readerRefillDelay {
+                serveReader(index)
+            }
             if tick == 100 {
                 event = .init(title: "A little kindness", body: "A friend spots a neighbour sheltering from the rain. There is room for one more cup.", action: "Offer a warm welcome")
             }
@@ -134,23 +152,40 @@ struct GameState: Codable, Sendable {
             guard available(recipe) > 0, !working.isEmpty else { report.missed += 1; continue }
             // Price affects demand; fair base prices serve every arriving customer.
             if item.price > recipe.price + 4 && (tick / 8 + order) % 2 == 0 { report.missed += 1; continue }
-            var premium = false
-            for (ingredient, count) in recipe.ingredients {
-                var remaining = count
-                let indexes = stock.indices.filter { stock[$0].ingredient == ingredient }.sorted { stock[$0].expires < stock[$1].expires }
-                for index in indexes where remaining > 0 && stock[index].expires > day {
-                    let used = min(remaining, stock[index].quantity)
-                    if used > 0 && stock[index].quality > 1 { premium = true }
-                    stock[index].quantity -= used
-                    remaining -= used
-                }
-            }
-            coins += item.price
-            report.revenue += item.price
-            report.served += 1
-            reputation += premium ? 2 : 1
+            sell(item, recipe: recipe)
         }
         stock.removeAll { $0.quantity <= 0 }
+    }
+    private mutating func sell(_ item: MenuItem, recipe: Recipe) {
+        var premium = false
+        for (ingredient, count) in recipe.ingredients {
+            var remaining = count
+            let indexes = stock.indices.filter { stock[$0].ingredient == ingredient }.sorted { stock[$0].expires < stock[$1].expires }
+            for index in indexes where remaining > 0 && stock[index].expires > day {
+                let used = min(remaining, stock[index].quantity)
+                if used > 0 && stock[index].quality > 1 { premium = true }
+                stock[index].quantity -= used
+                remaining -= used
+            }
+        }
+        coins += item.price
+        report.revenue += item.price
+        report.served += 1
+        reputation += premium ? 2 : 1
+    }
+    /// Readers settle in with a warm drink and order one refill. With nothing warm in stock or
+    /// fairly priced, they simply keep reading; a quiet nook is never a missed order.
+    private mutating func serveReader(_ index: Int) {
+        let preferences = ["cocoa", "latte", "tea"]
+        for offset in preferences.indices {
+            let id = preferences[(index + offset) % preferences.count]
+            guard let item = menu.first(where: { $0.id == id && $0.enabled }),
+                  let recipe = Recipe.all.first(where: { $0.id == id }),
+                  available(recipe) > 0, item.price <= recipe.price + 4 else { continue }
+            sell(item, recipe: recipe)
+            stock.removeAll { $0.quantity <= 0 }
+            return
+        }
     }
     mutating func resolveEvent() {
         guard event != nil else { return }
@@ -175,6 +210,8 @@ struct GameState: Codable, Sendable {
             staff[index].morale = min(100, staff[index].morale + staff[index].payBand * 2)
             if staff[index].resting { staff[index].energy = 100; staff[index].morale = min(100, staff[index].morale + 10) }
         }
+        let readers = readingNooks.count
+        if readers > 0 { note(readers == 1 ? "A reader lost the afternoon to a good book by lamplight." : "\(readers) readers lost the afternoon to good books by lamplight.") }
         note("Day \(day): \(report.served) happy visits, \(report.revenue) coins earned. Every cat has been paid.")
     }
     mutating func nextDay() {

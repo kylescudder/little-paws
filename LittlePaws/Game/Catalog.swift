@@ -61,6 +61,8 @@ struct Furniture: Identifiable, Sendable {
         return items
     }()
     static func find(_ id: String) -> Furniture { all.first { $0.id == id } ?? all[0] }
+    /// Deep, soft chairs a reader will happily sink into for an afternoon.
+    var isComfy: Bool { category == .chairs && ["Velvet", "Wicker", "Mushroom"].contains(name) }
 }
 struct FloorStyle: Identifiable, Sendable {
     var id: String
