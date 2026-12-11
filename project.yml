@@ -1,4 +1,4 @@
-name: CatCafe
+name: LittlePaws
 options:
   bundleIdPrefix: uk.co.kylescudder
   deploymentTarget:
@@ -12,26 +12,26 @@ settings:
     CURRENT_PROJECT_VERSION: '1'
     DEVELOPMENT_TEAM: ""
 targets:
-  CatCafe:
+  LittlePaws:
     type: application
     platform: iOS
-    sources: [CatCafe]
+    sources: [LittlePaws]
     settings:
       base:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        PRODUCT_BUNDLE_IDENTIFIER: uk.co.kylescudder.catcafe
+        PRODUCT_BUNDLE_IDENTIFIER: uk.co.kylescudder.littlepaws
         GENERATE_INFOPLIST_FILE: YES
         SUPPORTS_MACCATALYST: NO
       configs:
         Release:
           CODE_SIGN_IDENTITY: Apple Distribution
           CODE_SIGN_STYLE: Manual
-          PROVISIONING_PROFILE_SPECIFIER: CatCafe App Store
+          PROVISIONING_PROFILE_SPECIFIER: LittlePaws App Store
     configFiles:
       Debug: Config/Secrets.xcconfig
       Release: Config/Secrets.xcconfig
     info:
-      path: CatCafe/Resources/Info.plist
+      path: LittlePaws/Resources/Info.plist
       properties:
         CFBundleDisplayName: Little Paws
         CFBundleShortVersionString: $(MARKETING_VERSION)
@@ -42,29 +42,29 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UIRequiresFullScreen: true
-  CatCafeTests:
+  LittlePawsTests:
     type: bundle.unit-test
     platform: iOS
-    sources: [CatCafeTests]
+    sources: [LittlePawsTests]
     dependencies:
-      - target: CatCafe
+      - target: LittlePaws
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
-        OTHER_SWIFT_FLAGS: '$(inherited) -module-alias AppUnderTest=CatCafe'
-  CatCafeUITests:
+        OTHER_SWIFT_FLAGS: '$(inherited) -module-alias AppUnderTest=LittlePaws'
+  LittlePawsUITests:
     type: bundle.ui-testing
     platform: iOS
-    sources: [CatCafeUITests]
+    sources: [LittlePawsUITests]
     dependencies:
-      - target: CatCafe
+      - target: LittlePaws
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
 schemes:
-  CatCafe:
+  LittlePaws:
     build:
       targets:
-        CatCafe: all
+        LittlePaws: all
     test:
-      targets: [CatCafeTests, CatCafeUITests]
+      targets: [LittlePawsTests, LittlePawsUITests]

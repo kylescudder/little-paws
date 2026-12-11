@@ -15,7 +15,7 @@ import OSLog
     var saveWarning: String?
     var location: CafeLocation { neighborhood.locations[neighborhood.activeIndex] }
     private let saveURL: URL
-    private let logger = Logger(subsystem: "uk.co.kylescudder.catcafe", category: "Save")
+    private let logger = Logger(subsystem: "uk.co.kylescudder.littlepaws", category: "Save")
     init(saveURL: URL? = nil) {
         self.saveURL = saveURL ?? URL.documentsDirectory.appending(path: "little-paws-v1.json")
         do {

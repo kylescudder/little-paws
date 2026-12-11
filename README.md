@@ -21,26 +21,26 @@ Swift 6, SwiftUI, Observation, Canvas, Foundation, XCTest, XcodeGen. Pixel art i
 
 ## Repo layout
 
-`CatCafe/App/` owns the application and landscape layout; `CatCafe/Game/` owns the simulation, catalogue, local saves, scene and management panels; `CatCafe/Components/` owns drawing and visual primitives. `CatCafeTests/` covers the simulation and persistence. `CatCafeUITests/` exercises real app journeys. `docs/` records the agreed design.
+`LittlePaws/App/` owns the application and landscape layout; `LittlePaws/Game/` owns the simulation, catalogue, local saves, scene and management panels; `LittlePaws/Components/` owns drawing and visual primitives. `LittlePawsTests/` covers the simulation and persistence. `LittlePawsUITests/` exercises real app journeys. `docs/` records the agreed design.
 
 ## Getting started
 
-Install full Xcode (iOS 18+ SDK) and XcodeGen (`brew install xcodegen`). Run `./setup.sh`, open the generated `CatCafe.xcodeproj`, and select the CatCafe scheme and an iPhone or iPad simulator.
+Install full Xcode (iOS 18+ SDK) and XcodeGen (`brew install xcodegen`). Run `./setup.sh`, open the generated `LittlePaws.xcodeproj`, and select the LittlePaws scheme and an iPhone or iPad simulator.
 
 ## Development
 
 ```sh
 ./setup.sh
-xcodebuild test -project CatCafe.xcodeproj -scheme CatCafe \
+xcodebuild test -project LittlePaws.xcodeproj -scheme LittlePaws \
   -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
   -resultBundlePath .artifacts/TestResults.xcresult CODE_SIGNING_ALLOWED=NO
 ```
 
-Substitute a simulator installed on your machine. Use `-only-testing:CatCafeTests` for simulation/persistence checks. UI tests attach screenshots to the result bundle and use an isolated debug-only save, preserving the player's café.
+Substitute a simulator installed on your machine. Use `-only-testing:LittlePawsTests` for simulation/persistence checks. UI tests attach screenshots to the result bundle and use an isolated debug-only save, preserving the player's café.
 
 ## Apple setup
 
-The bundle identifier is `uk.co.kylescudder.catcafe`. Simulator builds require no credentials. `./setup.sh` creates the ignored `Config/Secrets.xcconfig`; set `DEVELOPMENT_TEAM` there for local device signing. Release uses manual Apple Distribution signing with the **CatCafe App Store** provisioning profile. The project supports landscape on iPhone and iPad, has no extensions and does not require network permissions.
+The bundle identifier is `uk.co.kylescudder.littlepaws`. Simulator builds require no credentials. `./setup.sh` creates the ignored `Config/Secrets.xcconfig`; set `DEVELOPMENT_TEAM` there for local device signing. Release uses manual Apple Distribution signing with the **LittlePaws App Store** provisioning profile. The project supports landscape on iPhone and iPad, has no extensions and does not require network permissions.
 
 Register that explicit bundle ID in Apple Developer and create the Little Paws iOS app record in App Store Connect. Create an App Store distribution profile with the exact name above and the distribution certificate used by CI. No push, app group, sign-in, or in-app purchase capabilities are required. Export compliance is declared in the app; it uses no non-exempt encryption.
 
@@ -59,7 +59,7 @@ Configure these repository Actions secrets; the names match the house apps:
 | `IOS_DISTRIBUTION_CERTIFICATE_BASE64` | Base64-encoded Apple Distribution P12, including its private key |
 | `IOS_DISTRIBUTION_CERTIFICATE_PASSWORD` | P12 export password |
 | `IOS_KEYCHAIN_PASSWORD` | Password for the temporary CI keychain |
-| `IOS_CATCAFE_PROFILE_BASE64` | Base64-encoded **CatCafe App Store** `.mobileprovision` |
+| `IOS_LITTLEPAWS_PROFILE_BASE64` | Base64-encoded **LittlePaws App Store** `.mobileprovision` |
 
 The common Apple credentials can use the same values as the other apps. This app needs its own profile. No widget profile, backend variables, PostHog token or `IOS_SECRETS_XCCONFIG` is required. The shared workflow exposes optional hook inputs for apps that use those services; Little Paws never embeds them.
 

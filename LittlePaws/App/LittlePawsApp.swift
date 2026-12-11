@@ -1,6 +1,6 @@
 import SwiftUI
 
-@main struct CatCafeApp: App {
+@main struct LittlePawsApp: App {
     @State private var store: GameStore
     init() {
         #if DEBUG

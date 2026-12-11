@@ -10,7 +10,7 @@ The shared release subset is in `Scripts/shared-ios-release.sha256`. Read `Scrip
 
 # Common commands
 
-Run `./setup.sh` to generate the project. Build/test the CatCafe scheme with `xcodebuild` on an available iOS simulator. Keep derived data and evidence under ignored `.artifacts/`.
+Run `./setup.sh` to generate the project. Build/test the LittlePaws scheme with `xcodebuild` on an available iOS simulator. Keep derived data and evidence under ignored `.artifacts/`.
 
 # Backend
 
@@ -22,7 +22,7 @@ None. Time stops when the player leaves.
 
 # Secrets and configuration
 
-No credentials are needed for simulator builds. `setup.sh` copies the empty example xcconfig to the ignored local file. Release signing uses the `CatCafe App Store` profile and CI-provided team/build number. README and docs/testflight.md list the Actions secrets. Never put signing material in logs or artifacts.
+No credentials are needed for simulator builds. `setup.sh` copies the empty example xcconfig to the ignored local file. Release signing uses the `LittlePaws App Store` profile and CI-provided team/build number. README and docs/testflight.md list the Actions secrets. Never put signing material in logs or artifacts.
 
 # Architecture
 
@@ -38,7 +38,7 @@ Minimum iOS 18. Test on the locally installed simulator runtime. No third-party 
 
 # Folder casing
 
-Use CatCafe/App, Game, Components, Resources; CatCafeTests and CatCafeUITests.
+Use LittlePaws/App, Game, Components, Resources; LittlePawsTests and LittlePawsUITests.
 
 # What not to commit
 

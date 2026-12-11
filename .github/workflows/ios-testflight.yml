@@ -12,8 +12,8 @@ on:
   push:
     branches: [main]
     paths:
-      - 'CatCafe/**'
-      - 'CatCafeWidgets/**'
+      - 'LittlePaws/**'
+      - 'LittlePawsWidgets/**'
       - 'project.yml'
       - 'Config/**'
       - 'Scripts/ci/**'
@@ -34,8 +34,8 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 60
     env:
-      SCHEME: CatCafe
-      ARCHIVE_PATH: build/CatCafe.xcarchive
+      SCHEME: LittlePaws
+      ARCHIVE_PATH: build/LittlePaws.xcarchive
       EXPORT_PATH: build/ipa
       EXPORT_OPTIONS: Scripts/ci/ExportOptions.plist
       BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
@@ -45,8 +45,8 @@ jobs:
       APP_STORE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
       IOS_DISTRIBUTION_CERTIFICATE_BASE64: ${{ secrets.IOS_DISTRIBUTION_CERTIFICATE_BASE64 }}
       IOS_DISTRIBUTION_CERTIFICATE_PASSWORD: ${{ secrets.IOS_DISTRIBUTION_CERTIFICATE_PASSWORD }}
-      IOS_APP_PROFILE_BASE64: ${{ secrets.IOS_CATCAFE_PROFILE_BASE64 }}
-      IOS_WIDGETS_PROFILE_BASE64: ${{ secrets.IOS_CATCAFE_WIDGETS_PROFILE_BASE64 }}
+      IOS_APP_PROFILE_BASE64: ${{ secrets.IOS_LITTLEPAWS_PROFILE_BASE64 }}
+      IOS_WIDGETS_PROFILE_BASE64: ${{ secrets.IOS_LITTLEPAWS_WIDGETS_PROFILE_BASE64 }}
       IOS_KEYCHAIN_PASSWORD: ${{ secrets.IOS_KEYCHAIN_PASSWORD }}
     steps:
       - name: Checkout

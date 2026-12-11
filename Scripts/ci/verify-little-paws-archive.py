@@ -6,7 +6,7 @@ from pathlib import Path
 
 def verify(info, version):
     expected = {
-        "CFBundleIdentifier": "uk.co.kylescudder.catcafe",
+        "CFBundleIdentifier": "uk.co.kylescudder.littlepaws",
         "CFBundleDisplayName": "Little Paws",
         "CFBundleVersion": version,
         "ITSAppUsesNonExemptEncryption": False,
@@ -27,7 +27,7 @@ def verify(info, version):
 
 
 if __name__ == "__main__":
-    app = Path(os.environ["ARCHIVE_PATH"]) / "Products/Applications/CatCafe.app"
+    app = Path(os.environ["ARCHIVE_PATH"]) / "Products/Applications/LittlePaws.app"
     with (app / "Info.plist").open("rb") as source:
         verify(plistlib.load(source), os.environ["BUILD_NUMBER"])
     if list(app.glob("PlugIns/*.appex")):

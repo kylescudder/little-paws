@@ -10,8 +10,8 @@
 	<string>app-store-connect</string>
 	<key>provisioningProfiles</key>
 	<dict>
-		<key>uk.co.kylescudder.catcafe</key>
-		<string>CatCafe App Store</string>
+		<key>uk.co.kylescudder.littlepaws</key>
+		<string>LittlePaws App Store</string>
 	</dict>
 	<key>signingStyle</key>
 	<string>manual</string>

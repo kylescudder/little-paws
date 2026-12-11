@@ -12,7 +12,7 @@ Opening prerequisites; complete-day ingredient/revenue/payroll accounting; phase
 - Open service, pause, resume, run at 4× through an entire day, check the day report and advance to a second morning. Retain paused-service, report and next-morning screenshots.
 - Order a batch of beans and assert the stock rises from 14 to 19, hire a cat and assert the team count rises from two to three. Retain stock and hiring screenshots.
 
-UI fixtures have a separate debug-only save. Unit tests use unique temporary files and remove only their own test data. XCTest screenshots are kept in the xcresult bundle. Task-specific logs, extracted media, provenance and exact run results belong in ignored `.artifacts/cat-cafe/`.
+UI fixtures have a separate debug-only save. Unit tests use unique temporary files and remove only their own test data. XCTest screenshots are kept in the xcresult bundle. Task-specific logs, extracted media, provenance and exact run results belong in ignored `.artifacts/little-paws/`.
 
 ## Release gaps
 
