@@ -14,6 +14,12 @@ struct CafeScene: View {
     @GestureState private var drag: CGSize = .zero
     @GestureState private var magnification: CGFloat = 1
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var motionIsReduced: Bool {
+        #if DEBUG
+        if store.reduceMotionForTesting { return true }
+        #endif
+        return reduceMotion
+    }
     var body: some View {
         GeometryReader { geometry in
             let scale = max(geometry.size.width / 500, geometry.size.height / 310) * camera.zoom * magnification
@@ -21,12 +27,12 @@ struct CafeScene: View {
                 x: (geometry.size.width-500*scale)/2 + camera.offset.width + drag.width,
                 y: (geometry.size.height-310*scale)/2 + camera.offset.height + drag.height
             )
-            TimelineView(.animation(minimumInterval: 0.25, paused: reduceMotion || store.paused || store.game.phase != .service || !store.location.operating)) { timeline in
+            TimelineView(.animation(minimumInterval: 0.25, paused: motionIsReduced || (store.paused && store.game.phase == .service))) { timeline in
                 Canvas { context, _ in
                     var ctx = context
                     ctx.translateBy(x: origin.x, y: origin.y)
                     ctx.scaleBy(x: scale, y: scale)
-                    draw(PixelPainter(context: ctx), time: reduceMotion ? 0 : timeline.date.timeIntervalSinceReferenceDate)
+                    draw(PixelPainter(context: ctx), time: motionIsReduced || (store.paused && store.game.phase == .service) ? 0 : timeline.date.timeIntervalSinceReferenceDate)
                 }
             }
             .background(Color(hex: "C2CCA5"))
@@ -61,7 +67,7 @@ struct CafeScene: View {
                 Button("Meet the cats") { onRoomTap(.team) }
                 Button("Check pantry") { onRoomTap(.pantry) }
             }
-            .accessibilityLabel("\(store.game.cafeName) café floor, \(store.game.seats) seats, \(store.game.furniture.count) decorations")
+            .accessibilityLabel("\(store.game.cafeName) café floor, \(store.game.seats) seats, \(store.game.furniture.count) decorations, \(store.season.rawValue), \(store.weather.kind.label) outside")
             .accessibilityHint(store.selectedFurniture == nil ? "Drag to look around, pinch to zoom. Choose Decorate to arrange furniture" : "Tap an empty floor tile to place your furniture")
         }
     }
@@ -89,13 +95,10 @@ struct CafeScene: View {
     private func draw(_ p: PixelPainter, time: TimeInterval) {
         let game = store.game
         let floor = FloorStyle.all.first { $0.id == game.floorID } ?? FloorStyle.all[0]
-        // Garden beyond the dollhouse, including cobbles and tiny flowers.
-        p.rect(0,0,500,310,"C2CCA5")
-        for i in 0..<42 {
-            let x = Double((i*71+13)%496), y = Double((i*47+8)%307)
-            p.rect(x,y,3,2,i%3 == 0 ? "A5B78C" : "B2C196")
-            if i%5 == 0 { p.rect(x,y-2,2,3,"E3C3A0"); p.rect(x-1,y-1,4,1,"ECD6AF") }
-        }
+        let season = store.season
+        let weather = store.weather
+        let evening = game.phase == .service || game.phase == .review ? max(0,Double(game.tick)/Double(GameState.dayLength)-0.4) : 0
+        p.outdoors(in:CGRect(x:-250,y:-160,width:1000,height:630),season:season,weather:weather,time:time,evening:evening)
         p.rect(24,38,458,258,"9B9D78")
         p.rect(20,25,460,263,"7B624A")
         p.rect(25,30,450,252,"ECD8AE")
@@ -110,21 +113,41 @@ struct CafeScene: View {
                 p.rect(x,y,44,31,color)
                 p.rect(x,y+30,44,1,"B58E68")
                 if floor.id == "oak" || floor.id == "walnut" {
-                    p.rect(x+Double(row%2*17),y,1,30,"BA9167")
-                    p.rect(x+7,y+9,12,1,"C39B70"); p.rect(x+25,y+22,9,1,"C39B70")
+                    p.rect(x+Double(row%2*17),y,1,30,p.tone(color,-0.16))
+                    p.grain(x+2,y+2,width:39,height:26,color:color)
+                    if (row*7+col)%9 == 0 { p.rect(x+22,y+13,4,1,p.tone(color,-0.12)); p.rect(x+20,y+12,8,1,p.tone(color,-0.05)) }
                 }
             }
         }
-        // Windows with gingham curtains and garden view.
+        // Fine seams and fibres keep painted walls and tiled floors from reading as flat blocks.
+        for i in 0..<95 {
+            let xx=32+Double((i*37)%435), yy=37+Double((i*13)%55)
+            p.rect(xx,yy,1,2,p.tone(wall,i%2 == 0 ? -0.04 : 0.06))
+        }
+        if floor.id != "oak" && floor.id != "walnut" {
+            for row in 0..<6 { for col in 0..<10 {
+                let xx=30+Double(col*44), yy=100+Double(row*31)
+                let tile=(row+col)%2 == 0 ? floor.light : floor.dark
+                p.rect(xx+2,yy+1,40,1,p.tone(tile,0.14)); p.rect(xx+42,yy+2,1,27,p.tone(tile,-0.12))
+                for speck in 0..<5 { p.rect(xx+5+Double((speck*9+row)%33),yy+4+Double((speck*7+col)%22),1,1,p.tone(tile,speck%2 == 0 ? -0.065 : 0.09)) }
+            } }
+        }
+        // Deep wooden window frames shelter the café from the changing garden.
         for x in [83.0, 214.0] {
-            p.rect(x-2,42,63,42,"9A795A"); p.rect(x+1,45,57,35,"ACC6BD")
-            p.rect(x+4,47,50,21,"C6D9CF"); p.rect(x+4,67,50,12,"95AB87")
-            p.rect(x+12,61,14,18,"8DA078"); p.rect(x+38,57,10,22,"94A881")
-            p.rect(x+27,45,3,35,"EEE0BA"); p.rect(x+2,61,54,3,"EEE0BA")
-            p.rect(x-5,41,70,4,"775C46")
-            p.rect(x,45,9,30,"C8957B"); p.rect(x+48,45,10,30,"C8957B")
-            for dy in stride(from: 45, to: 73, by: 6) { p.rect(x,Double(dy),9,2,"E2B499"); p.rect(x+48,Double(dy),10,2,"E2B499") }
-            p.rect(x-4,81,67,4,"A67E56")
+            p.rect(x-3,41,65,53,"705B4D")
+            p.rect(x-1,43,61,49,"B18D65")
+            p.outdoors(in:CGRect(x:x+3,y:46,width:53,height:41),season:season,weather:weather,time:time,evening:evening)
+            p.rect(x+27,45,3,43,"E8D5AD"); p.rect(x+3,65,53,2,"E8D5AD")
+            p.rect(x+30,46,1,40,"88765F"); p.rect(x+3,67,53,1,"88765F")
+            p.rect(x-5,40,70,4,"775C46"); p.rect(x-3,40,66,1,"BD9971")
+            for side in [x,x+48] {
+                p.rect(side,45,10,31,"BD8E79")
+                p.rect(side+1,45,2,30,"D3A58D"); p.rect(side+7,45,2,30,"A87565")
+                for dy in stride(from:46,to:75,by:5) { p.rect(side,Double(dy),10,1,"E6BCA0") }
+                p.rect(side+2,72,6,3,"D7B890")
+            }
+            p.rect(x-5,89,69,5,"9C7552"); p.rect(x-4,89,67,1,"D7B58A")
+            p.rect(x,92,57,2,"785D49")
         }
         // Fixed service kitchen at the left, kept separate from editable cells.
         p.rect(33,111,78,32,"86664B"); p.rect(35,114,74,27,"AABB9A")
@@ -132,11 +155,24 @@ struct CafeScene: View {
         p.rect(44,101,22,9,"6C7369"); p.rect(45,92,20,12,"819084"); p.rect(49,94,12,5,"4D5B52")
         p.rect(69,100,14,7,"EEE5C9"); p.rect(72,97,8,4,"C29D6F")
         p.rect(89,99,13,8,"AD845D"); p.rect(91,94,9,6,"D7B277")
-        // Hanging sign and trailing leaves.
+        p.rect(33,108,77,1,"FFF0CF"); p.rect(36,114,71,1,"CCD3B0")
+        p.rect(40,121,1,13,"B5C19C"); p.rect(74,121,1,13,"B5C19C")
+        p.rect(51,122,4,2,"B9A57E"); p.rect(85,122,4,2,"B9A57E")
+        p.rect(46,93,2,10,"B6BDB0"); p.rect(63,94,1,8,"58695F")
+        p.rect(49,101,13,1,"D3D4BF"); p.rect(53,102,2,4,"4B554D")
+        p.rect(46,108,17,1,"A6AA94"); p.rect(48,107,13,1,"545E55")
+        p.rect(70,100,1,5,"FFFFFF"); p.rect(78,101,2,3,"BEAC84")
+        p.rect(92,95,6,1,"EDD3A0"); p.rect(93,98,2,2,"A7794F")
+        // The café sign is part of the building; plants remain player-chosen furniture.
         p.rect(331,31,2,11,"81664B"); p.rect(417,31,2,11,"81664B")
         p.rect(319,40,113,25,"6B7C5E"); p.rect(322,43,107,19,game.signColor)
         p.text(String(game.cafeName.prefix(20)),375,52,size:10,color:"FFF1D0")
-        for i in 0..<9 { p.rect(451-Double(i%3*4),36+Double(i*4),6,6,i%2 == 0 ? "819466" : "97A576") }
+
+        // Subtle contact shadows anchor only the furniture the player actually placed.
+        for placed in game.furniture where Furniture.find(placed.furnitureID).category != .rugs && placed.row != 0 {
+            let xx = 52+Double(placed.column)*44, yy = 115+Double(placed.row)*31
+            p.context.fill(Path(CGRect(x:xx-18,y:yy+10,width:38,height:5)),with:.color(Color(hex:"564D43").opacity(0.16)))
+        }
         // Rugs are under everything, then remaining furniture is sorted by depth.
         for placed in game.furniture.filter({ Furniture.find($0.furnitureID).category == .rugs }) {
             p.furniture(Furniture.find(placed.furnitureID),52+Double(placed.column)*44,115+Double(placed.row)*31)
@@ -165,6 +201,20 @@ struct CafeScene: View {
         p.rect(20,30,10,258,"A7835E"); p.rect(470,30,10,258,"A7835E")
         p.rect(24,30,3,249,"C1A179"); p.rect(472,30,3,249,"C1A179")
         p.rect(342,282,76,6,"D3B68B"); p.rect(348,288,64,5,"BCA77F")
+        // Cool ambient shade makes the warm material highlights and chosen lamps read clearly.
+        let ambient = (weather.kind == .rain || weather.kind == .cloudy ? 0.10 : 0.025) + evening*0.13
+        p.context.fill(Path(CGRect(x:30,y:35,width:440,height:247)),with:.color(Color(hex:"3C475D").opacity(ambient)))
+        var lightContext = p.context
+        lightContext.clip(to:Path(CGRect(x:30,y:35,width:440,height:247)))
+        let lighting = PixelPainter(context:lightContext)
+        for x in [110.0,241.0] { lighting.lightPool(x,112,width:73,height:25,strength:weather.kind == .clear ? 0.11 : 0.035) }
+        for placed in game.furniture where Furniture.find(placed.furnitureID).category == .lamps {
+            let xx = 52+Double(placed.column)*44
+            let yy = placed.row == 0 ? 83.0 : 115+Double(placed.row)*31
+            lighting.lightPool(xx,yy+5,width:76,height:36,strength:0.09+evening*0.04)
+            lighting.lightPool(xx,yy-22,width:37,height:29,strength:0.075)
+            lighting.lightPool(xx,yy-22,width:20,height:16,strength:0.09)
+        }
         if store.selectedFurniture != nil || store.removing {
             for row in 0..<6 { for col in 0..<10 {
                 if row == 1 || row == 5 { continue }
