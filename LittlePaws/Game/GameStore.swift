@@ -7,6 +7,18 @@ import OSLog
         get { neighborhood.activeGame }
         set { neighborhood.activeGame = newValue }
     }
+    private(set) var calendarDate: Date
+    #if DEBUG
+    var sceneryDateOverride: Date?
+    var reduceMotionForTesting = false
+    #endif
+    var season: CafeSeason {
+        #if DEBUG
+        if let sceneryDateOverride { return CafeSeason(date: sceneryDateOverride) }
+        #endif
+        return CafeSeason(date: calendarDate)
+    }
+    var weather: CafeWeather { neighborhood.weather ?? CafeWeather(seed: 17, season: season) }
     var paused = false
     var speed = 1
     var message: String?
@@ -16,7 +28,8 @@ import OSLog
     var location: CafeLocation { neighborhood.locations[neighborhood.activeIndex] }
     private let saveURL: URL
     private let logger = Logger(subsystem: "uk.co.kylescudder.littlepaws", category: "Save")
-    init(saveURL: URL? = nil) {
+    init(saveURL: URL? = nil, date: Date = Date()) {
+        calendarDate = date
         self.saveURL = saveURL ?? URL.documentsDirectory.appending(path: "little-paws-v1.json")
         do {
             if FileManager.default.fileExists(atPath: self.saveURL.path) {
@@ -37,8 +50,22 @@ import OSLog
             saveWarning = "Your saved café could not be read. It has been kept on disk. Changes will not overwrite it."
             logger.error("Save load failed: \(error.localizedDescription)")
         }
+        if neighborhood.weather == nil {
+            let parts = Calendar.current.dateComponents([.year,.month,.day], from: date)
+            let seed = (parts.year ?? 2026) * 10000 + (parts.month ?? 1) * 100 + (parts.day ?? 1)
+            neighborhood.weather = CafeWeather(seed: UInt64(max(0,seed)), season: CafeSeason(date: date))
+        }
+        neighborhood.weather?.adapt(to:CafeSeason(date:date))
         neighborhood.migrateLegacyStaff()
         paused = neighborhood.phase == .service
+    }
+    func refreshCalendar(_ date: Date = Date()) {
+        if !Calendar.current.isDate(date, inSameDayAs: calendarDate) {
+            calendarDate = date
+            let previous = neighborhood.weather
+            neighborhood.weather?.adapt(to:season)
+            if previous != neighborhood.weather { save() }
+        }
     }
     func save() {
         guard saveWarning == nil else { return }
@@ -73,7 +100,7 @@ import OSLog
         manage { $0.openDay() }
         if neighborhood.phase == .service { paused = false }
     }
-    func nextDay() { neighborhood.nextDay(); paused = false; save() }
+    func nextDay() { refreshCalendar(); neighborhood.nextDay(season: season); paused = false; save() }
     func place(column: Int, row: Int) {
         if removing {
             if let item = game.furniture.first(where: { $0.column == column && $0.row == row }) { game.storeFurniture(item.id); save() }

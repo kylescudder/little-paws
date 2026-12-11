@@ -17,6 +17,22 @@ import SwiftUI
                 store.game.reputation = 12
                 store.save()
             }
+            for (season,month) in [("spring",4),("summer",7),("autumn",10),("winter",1)] {
+                if ProcessInfo.processInfo.arguments.contains("-season-\(season)") {
+                    store.sceneryDateOverride = Calendar.current.date(from:DateComponents(year:2026,month:month,day:15))
+                }
+            }
+            for kind in WeatherKind.allCases where ProcessInfo.processInfo.arguments.contains("-weather-\(kind.rawValue)") {
+                store.neighborhood.weather = CafeWeather(kind:kind,daysRemaining:2,seed:31)
+            }
+            if ProcessInfo.processInfo.arguments.contains("-weather-evening") {
+                store.game.phase = .service
+                store.game.tick = 240
+                store.neighborhood.locations[0].operating = true
+                store.paused = true
+            }
+            store.reduceMotionForTesting = ProcessInfo.processInfo.arguments.contains("-reduce-motion-fixture")
+            if ProcessInfo.processInfo.arguments.contains("-weather-review") { store.game.phase = .review }
             _store = State(initialValue: store)
         } else { _store = State(initialValue: GameStore()) }
         #else
@@ -26,6 +42,7 @@ import SwiftUI
     var body: some Scene {
         WindowGroup {
             RootView(store: store).preferredColorScheme(.light).statusBarHidden()
+
         }
     }
 }
