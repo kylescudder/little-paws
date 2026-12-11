@@ -42,8 +42,8 @@ final class NeighborhoodTests: XCTestCase {
         XCTAssertNil(world.expand("bookshop"))
         XCTAssertNil(world.expand("garden"))
         XCTAssertEqual(world.locations.count,3)
-        XCTAssertEqual(world.locations[1].state.floorID,"walnut")
-        XCTAssertEqual(world.locations[2].state.floorID,"checker")
+        XCTAssertEqual(world.locations[1].state.floorID,"planks.walnut")
+        XCTAssertEqual(world.locations[2].state.floorID,"checker.sage")
         let ids = world.locations.flatMap { $0.state.staff.map(\.id) }
         XCTAssertEqual(ids.count,Set(ids).count)
         XCTAssertEqual(world.coins,2200)
@@ -56,20 +56,20 @@ final class NeighborhoodTests: XCTestCase {
         var home = world.activeGame
         home.cafeName = "Original corner"
         home.menu[0].name = "Miso's latte"
-        home.floorID = "rose"
+        home.floorID = "checker.rose"
         world.activeGame = home
         _ = world.visit("bookshop")
         XCTAssertNotEqual(world.activeGame.menu[0].name,"Miso's latte")
-        XCTAssertEqual(world.activeGame.floorID,"walnut")
+        XCTAssertEqual(world.activeGame.floorID,"planks.walnut")
         var book = world.activeGame
-        XCTAssertNil(book.buy("Lamps-1"))
+        XCTAssertNil(book.buy("floor-lamp"))
         world.activeGame = book
         let purse = world.coins
         _ = world.visit("home")
         XCTAssertEqual(world.activeGame.cafeName,"Original corner")
-        XCTAssertEqual(world.activeGame.floorID,"rose")
+        XCTAssertEqual(world.activeGame.floorID,"checker.rose")
         XCTAssertEqual(world.activeGame.coins,purse)
-        XCTAssertEqual(world.activeGame.owned["Lamps-1",default:0],0)
+        XCTAssertEqual(world.activeGame.owned["floor-lamp",default:0],0)
     }
     func testHiringCannotCloneAnEmployedCat() {
         var world = established()
@@ -247,7 +247,7 @@ final class NeighborhoodTests: XCTestCase {
         }
         XCTAssertEqual(world.locations[0].regularVisits,4)
         XCTAssertTrue(world.locations[0].regularGiftGiven)
-        XCTAssertEqual(world.locations[0].state.owned["Wall art-5"],1)
+        XCTAssertEqual(world.locations[0].state.owned["gallery-trio"],1)
         XCTAssertEqual(world.locations[0].friendship,"Part of the family")
     }
     func testTiredManagerCanRestWhenAnotherCatCanCover() {
@@ -281,8 +281,11 @@ final class NeighborhoodTests: XCTestCase {
         var legacy = GameState()
         legacy.cafeName = "My lovely old café"
         legacy.coins = 1234
+        // The original catalogue saved pieces by category index, floors by name and walls by title.
         legacy.floorID = "rose"
-        _ = legacy.buy("Lamps-1")
+        legacy.wallpaper = "Sage stripe"
+        legacy.owned["Lamps-1"] = 1
+        legacy.furniture = [.init(furnitureID: "Tables-3", column: 5, row: 4), .init(furnitureID: "Lamps-0", column: 8, row: 2), .init(furnitureID: "Wall art-5", column: 0, row: 0)]
         _ = legacy.open()
         legacy.advance(40)
         try JSONEncoder().encode(legacy).write(to:url)
@@ -291,8 +294,13 @@ final class NeighborhoodTests: XCTestCase {
         XCTAssertEqual(store.neighborhood.locations.count,1)
         XCTAssertEqual(store.game.cafeName,legacy.cafeName)
         XCTAssertEqual(store.game.coins,legacy.coins)
-        XCTAssertEqual(store.game.floorID,"rose")
-        XCTAssertEqual(store.game.owned["Lamps-1"],1)
+        XCTAssertEqual(store.game.floorID,"checker.rose")
+        XCTAssertEqual(store.game.wallpaper,"pinstripe.sage")
+        XCTAssertEqual(store.game.owned["floor-lamp"],1)
+        XCTAssertNil(store.game.owned["Lamps-1"])
+        XCTAssertEqual(store.game.furniture.map(\.furnitureID),["stone-table","floor-lamp","gallery-trio"])
+        XCTAssertEqual(store.game.furniture.map(\.look),[.init(style:"terrazzo",palette:"pink"),.init(style:"mushroom",palette:"terracotta"),.init(style:"drawings",palette:"walnut")])
+        XCTAssertEqual(store.game.furniture.map { "\($0.column),\($0.row)" },["5,4","8,2","0,0"])
         XCTAssertEqual(store.game.tick,40)
         XCTAssertTrue(store.paused)
         store.save()

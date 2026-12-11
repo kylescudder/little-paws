@@ -9,25 +9,25 @@ final class ReadingNookTests: XCTestCase {
         return game
     }
     func testOnlyComfyChairsTouchingALampBecomeNooks() {
-        let game = cafe(chairs: [("Chairs-1", 7, 2), ("Chairs-3", 9, 3), ("Chairs-4", 0, 3), ("Chairs-0", 7, 3), ("Chairs-2", 9, 2)])
+        let game = cafe(chairs: [("armchair", 7, 2), ("wicker-chair", 9, 3), ("mushroom-chair", 0, 3), ("wood-chair", 7, 3), ("stool", 9, 2)])
         XCTAssertEqual(Set(game.readingNooks.map { "\($0.column),\($0.row)" }), ["7,2", "9,3"])
-        XCTAssertEqual(Furniture.all.filter(\.isComfy).map(\.name), ["Velvet", "Wicker", "Mushroom"])
+        XCTAssertEqual(Furniture.all.filter(\.isComfy).map(\.id), ["armchair", "wicker-chair", "mushroom-chair"])
     }
     func testNookNeedsALampRatherThanTheChairAlone() {
-        var game = cafe(chairs: [("Chairs-1", 6, 2)])
+        var game = cafe(chairs: [("armchair", 6, 2)])
         XCTAssertTrue(game.readingNooks.isEmpty)
         game.furniture.removeAll { Furniture.find($0.furnitureID).category == .lamps }
-        game.furniture.append(.init(furnitureID: "Lamps-4", column: 5, row: 3))
+        game.furniture.append(.init(furnitureID: "floor-lamp", column: 5, row: 3))
         XCTAssertEqual(game.readingNooks.count, 1)
     }
     func testAtMostThreeReadersSettleInADeterministicOrder() {
-        let game = cafe(chairs: [("Chairs-1", 7, 3), ("Chairs-3", 9, 2), ("Chairs-4", 9, 3), ("Chairs-1", 7, 2)])
+        let game = cafe(chairs: [("armchair", 7, 3), ("wicker-chair", 9, 2), ("mushroom-chair", 9, 3), ("armchair", 7, 2)])
         XCTAssertEqual(game.readingNooks.map { "\($0.column),\($0.row)" }, ["7,2", "9,2", "7,3"])
     }
     func testReadersBuyAWarmDrinkAndARefillFromStock() {
         var plain = GameState()
         plain.stock = Ingredient.all.map { StockBatch(ingredient: $0.id, quantity: 80, expires: 9, quality: 1) }
-        var lamplit = cafe(chairs: [("Chairs-1", 7, 2), ("Chairs-3", 9, 3)])
+        var lamplit = cafe(chairs: [("armchair", 7, 2), ("wicker-chair", 9, 3)])
         lamplit.stock = plain.stock
         XCTAssertNil(plain.open()); XCTAssertNil(lamplit.open())
         plain.advance(300); lamplit.advance(300)
@@ -42,7 +42,7 @@ final class ReadingNookTests: XCTestCase {
         // Warm drinks are off the menu today: readers keep their seats and simply read.
         var plain = GameState()
         for index in plain.menu.indices where plain.menu[index].id != "bun" { plain.menu[index].enabled = false }
-        var lamplit = cafe(chairs: [("Chairs-1", 7, 2)])
+        var lamplit = cafe(chairs: [("armchair", 7, 2)])
         lamplit.menu = plain.menu
         XCTAssertNil(plain.open()); XCTAssertNil(lamplit.open())
         lamplit.advance(GameState.readerArrival(0))
@@ -53,7 +53,7 @@ final class ReadingNookTests: XCTestCase {
         XCTAssertEqual(lamplit.report.revenue, plain.report.revenue)
     }
     func testReadersArriveDuringServiceAndLingerForTheReview() {
-        var game = cafe(chairs: [("Chairs-1", 7, 2)])
+        var game = cafe(chairs: [("armchair", 7, 2)])
         XCTAssertFalse(game.readerIsSeated(0))
         XCTAssertNil(game.open())
         game.advance(GameState.readerArrival(0) - 1)

@@ -43,7 +43,7 @@ struct CafeScene: View {
                 let y = (point.y-origin.y)/scale
                 let col = Int(floor((x-30)/44))
                 let row = y < 100 ? 0 : Int(floor((y-100)/31))
-                if store.selectedFurniture != nil || store.removing {
+                if store.isDecorating {
                     if x >= 30, x < 470, y >= 45, y < 286 { store.place(column: col, row: row) }
                 } else { onRoomTap(interaction(at: CGPoint(x: x, y: y))) }
             }
@@ -68,7 +68,7 @@ struct CafeScene: View {
                 Button("Check pantry") { onRoomTap(.pantry) }
             }
             .accessibilityLabel("\(store.game.cafeName) café floor, \(store.game.seats) seats, \(store.game.furniture.count) decorations, \(store.game.readingNooks.count) reading \(store.game.readingNooks.count == 1 ? "nook" : "nooks"), \(store.season.rawValue), \(store.weather.kind.label) outside")
-            .accessibilityHint(store.selectedFurniture == nil ? "Drag to look around, pinch to zoom. Choose Decorate to arrange furniture" : "Tap an empty floor tile to place your furniture")
+            .accessibilityHint(store.restyling ? "Tap a piece in your café to restyle it" : store.removing ? "Tap a piece to store it" : store.selectedFurniture == nil ? "Drag to look around, pinch to zoom. Choose Decorate to arrange furniture" : "Tap an empty floor tile to place your furniture")
         }
     }
     private var staffPositions: [(cat: CatStaff, x: Double, y: Double)] {
@@ -85,7 +85,7 @@ struct CafeScene: View {
         }
         if CGRect(x: 83, y: 88, width: 30, height: 29).contains(point) { return .pantry }
         if CGRect(x: 31, y: 91, width: 82, height: 54).contains(point) { return .menu }
-        for piece in store.game.furniture where Furniture.find(piece.furnitureID).category == .boards {
+        for piece in store.game.furniture where piece.item.category == .boards {
             let x = 52 + Double(piece.column)*44
             let y = piece.row == 0 ? 83.0 : 115 + Double(piece.row)*31
             if CGRect(x: x-23, y: y-30, width: 46, height: 42).contains(point) { return .menu }
@@ -94,7 +94,6 @@ struct CafeScene: View {
     }
     private func draw(_ p: PixelPainter, time: TimeInterval) {
         let game = store.game
-        let floor = FloorStyle.all.first { $0.id == game.floorID } ?? FloorStyle.all[0]
         let season = store.season
         let weather = store.weather
         let evening = game.phase == .service || game.phase == .review ? max(0,Double(game.tick)/Double(GameState.dayLength)-0.4) : 0
@@ -102,36 +101,9 @@ struct CafeScene: View {
         p.rect(24,38,458,258,"9B9D78")
         p.rect(20,25,460,263,"67432E")
         p.rect(25,30,450,252,"E8BD7C")
-        let wall = game.wallpaper == "Rose linen" ? "DDAF95" : game.wallpaper == "Sage stripe" ? "C9C8A0" : game.wallpaper == "Blue mist" ? "BDCBCD" : "F1D09A"
-        p.rect(30,35,440,65,wall)
-        for x in stride(from: 35, to: 470, by: 14) { p.rect(Double(x),35,1,63,game.wallpaper == "Sage stripe" ? "A1B18C" : "E1CEAB") }
+        p.wallSurface(game.wall,in:CGRect(x:30,y:35,width:440,height:65))
         p.rect(30,94,440,6,"A27143"); p.rect(30,98,440,3,"795234")
-        for row in 0..<6 {
-            for col in 0..<10 {
-                let x = 30+Double(col)*44, y = 100+Double(row)*31
-                let color = (row+col)%2 == 0 ? floor.light : floor.dark
-                p.rect(x,y,44,31,color)
-                p.rect(x,y+30,44,1,"B58E68")
-                if floor.id == "oak" || floor.id == "walnut" {
-                    p.rect(x+Double(row%2*17),y,1,30,p.tone(color,-0.16))
-                    p.grain(x+2,y+2,width:39,height:26,color:color)
-                    if (row*7+col)%9 == 0 { p.rect(x+22,y+13,4,1,p.tone(color,-0.12)); p.rect(x+20,y+12,8,1,p.tone(color,-0.05)) }
-                }
-            }
-        }
-        // Fine seams and fibres keep painted walls and tiled floors from reading as flat blocks.
-        for i in 0..<95 {
-            let xx=32+Double((i*37)%435), yy=37+Double((i*13)%55)
-            p.rect(xx,yy,1,2,p.tone(wall,i%2 == 0 ? -0.04 : 0.06))
-        }
-        if floor.id != "oak" && floor.id != "walnut" {
-            for row in 0..<6 { for col in 0..<10 {
-                let xx=30+Double(col*44), yy=100+Double(row*31)
-                let tile=(row+col)%2 == 0 ? floor.light : floor.dark
-                p.rect(xx+2,yy+1,40,1,p.tone(tile,0.14)); p.rect(xx+42,yy+2,1,27,p.tone(tile,-0.12))
-                for speck in 0..<5 { p.rect(xx+5+Double((speck*9+row)%33),yy+4+Double((speck*7+col)%22),1,1,p.tone(tile,speck%2 == 0 ? -0.065 : 0.09)) }
-            } }
-        }
+        p.floorSurface(game.floor,in:CGRect(x:30,y:100,width:440,height:186))
         // Deep wooden window frames shelter the café from the changing garden.
         for x in [83.0, 214.0] {
             p.rect(x-3,41,65,53,"624632")
@@ -169,17 +141,17 @@ struct CafeScene: View {
         p.text(String(game.cafeName.prefix(20)),375,52,size:10,color:"FFF1D0")
 
         // Subtle contact shadows anchor only the furniture the player actually placed.
-        for placed in game.furniture where Furniture.find(placed.furnitureID).category != .rugs && placed.row != 0 {
+        for placed in game.furniture where placed.item.category != .rugs && placed.row != 0 {
             let xx = 52+Double(placed.column)*44, yy = 115+Double(placed.row)*31
             p.context.fill(Path(CGRect(x:xx-18,y:yy+10,width:38,height:5)),with:.color(Color(hex:"564D43").opacity(0.16)))
         }
         // Rugs are under everything, then remaining furniture is sorted by depth.
-        for placed in game.furniture.filter({ Furniture.find($0.furnitureID).category == .rugs }) {
-            p.furniture(Furniture.find(placed.furnitureID),52+Double(placed.column)*44,115+Double(placed.row)*31)
+        for placed in game.furniture.filter({ $0.item.category == .rugs }) {
+            p.furniture(placed.item,look:placed.look,52+Double(placed.column)*44,115+Double(placed.row)*31)
         }
-        for placed in game.furniture.filter({ Furniture.find($0.furnitureID).category != .rugs }).sorted(by: { $0.row < $1.row }) {
+        for placed in game.furniture.filter({ $0.item.category != .rugs }).sorted(by: { $0.row < $1.row }) {
             let y = placed.row == 0 ? 83.0 : 115+Double(placed.row)*31
-            p.furniture(Furniture.find(placed.furnitureID),52+Double(placed.column)*44,y,rotated:placed.rotated)
+            p.furniture(placed.item,look:placed.look,52+Double(placed.column)*44,y)
         }
         // Autonomous team follows a gentle path along the reserved aisles.
         let moving = game.phase == .service && !store.paused && store.location.operating
@@ -216,8 +188,9 @@ struct CafeScene: View {
         var lightContext = p.context
         lightContext.clip(to:interior,style:FillStyle(eoFill:true))
         let lighting = PixelPainter(context:lightContext)
-        let lamps = game.furniture.filter { Furniture.find($0.furnitureID).category == .lamps }.map {
-            (x: 52+Double($0.column)*44, y: 115+Double($0.row)*31)
+        // A side-table lamp glows lower than a tall floor lamp.
+        let lamps = game.furniture.filter { $0.item.category == .lamps }.map {
+            (x: 52+Double($0.column)*44, y: 115+Double($0.row)*31, glow: $0.furnitureID == "table-lamp" ? 11.0 : 22.0)
         }
         let shade = CafeLighting.shade(weather:weather.kind,evening:evening)
         let daylight = CafeLighting.daylight(weather:weather.kind,evening:evening)
@@ -234,8 +207,8 @@ struct CafeScene: View {
                 for (w,h,a) in [(176.0,100.0,0.28),(132.0,74.0,0.36),(92.0,52.0,0.44),(54.0,30.0,0.55)] {
                     mask.lightPool(lamp.x,lamp.y+4,width:w,height:h,strength:a,color:"000000")
                 }
-                mask.lightPool(lamp.x,lamp.y-22,width:64,height:48,strength:0.45,color:"000000")
-                mask.lightPool(lamp.x,lamp.y-22,width:34,height:26,strength:0.7,color:"000000")
+                mask.lightPool(lamp.x,lamp.y-lamp.glow,width:64,height:48,strength:0.45,color:"000000")
+                mask.lightPool(lamp.x,lamp.y-lamp.glow,width:34,height:26,strength:0.7,color:"000000")
             }
         }
         // Warm amber spills only where a lamp actually stands, brightest at the shade.
@@ -243,16 +216,23 @@ struct CafeScene: View {
             lighting.lightPool(lamp.x,lamp.y+4,width:120,height:68,strength:0.06)
             lighting.lightPool(lamp.x,lamp.y+4,width:84,height:46,strength:0.08)
             lighting.lightPool(lamp.x,lamp.y+3,width:48,height:26,strength:0.1)
-            lighting.lightPool(lamp.x,lamp.y-22,width:44,height:32,strength:0.12)
-            lighting.lightPool(lamp.x,lamp.y-21,width:18,height:12,strength:0.32,color:"FFE7B0")
+            lighting.lightPool(lamp.x,lamp.y-lamp.glow,width:44,height:32,strength:0.12)
+            lighting.lightPool(lamp.x,lamp.y-lamp.glow+1,width:18,height:12,strength:0.32,color:"FFE7B0")
         }
-        if store.selectedFurniture != nil || store.removing {
+        if store.isDecorating {
             for row in 0..<6 { for col in 0..<10 {
                 if row == 1 || row == 5 { continue }
                 let y = row == 0 ? 68.0 : 102+Double(row)*31
                 p.rect(32+Double(col)*44,y,40,1,"FAEBC6")
                 p.rect(32+Double(col)*44,y,1,27,"FAEBC6")
             } }
+        }
+        // The piece being restyled wears a soft dashed outline so the player can see which one changes.
+        if let target = game.furniture.first(where: { $0.id == store.restyleTarget }) {
+            let x = 30+Double(target.column)*44, y = target.row == 0 ? 44.0 : 100+Double(target.row)*31
+            let h: Double = target.row == 0 ? 50 : 31
+            for i in stride(from: 0.0, to: 44, by: 4) { p.rect(x+i,y,2,1.5,"FFF4D6"); p.rect(x+i,y+h-1.5,2,1.5,"FFF4D6") }
+            for i in stride(from: 0.0, to: h, by: 4) { p.rect(x,y+i,1.5,2,"FFF4D6"); p.rect(x+42.5,y+i,1.5,2,"FFF4D6") }
         }
     }
 }

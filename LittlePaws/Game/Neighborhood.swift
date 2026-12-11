@@ -9,8 +9,8 @@ struct CafeSite: Identifiable, Sendable {
     var floor: String
     var wallpaper: String
     static let all: [CafeSite] = [
-        .init(id: "bookshop", name: "The Reading Nook", description: "A rainy book café for stories, walnut shelves, and one more chapter.", price: 700, goodwill: 24, floor: "walnut", wallpaper: "Blue mist"),
-        .init(id: "garden", name: "Clover Garden", description: "A leafy tearoom with soft sage tiles and a seat in the sun.", price: 1100, goodwill: 70, floor: "checker", wallpaper: "Sage stripe")
+        .init(id: "bookshop", name: "The Reading Nook", description: "A rainy book café for stories, walnut shelves, and one more chapter.", price: 700, goodwill: 24, floor: "planks.walnut", wallpaper: "wainscot.blue"),
+        .init(id: "garden", name: "Clover Garden", description: "A leafy tearoom with soft sage tiles and a seat in the sun.", price: 1100, goodwill: 70, floor: "checker.sage", wallpaper: "floral.sage")
     ]
 }
 struct ManagerPolicy: Codable, Sendable {
@@ -83,6 +83,10 @@ struct Neighborhood: Codable, Sendable {
         locations = [.init(id: "home", state: legacy, operating: legacy.phase == .service)]
         migrateLegacyStaff()
     }
+    /// Bring every café's furniture, floor and walls into the customisable catalogue.
+    mutating func migrateLegacyDecor() {
+        for index in locations.indices { locations[index].state.migrateLegacyDecor() }
+    }
     /// Change identity metadata only; keep every employed cat's care, training and assignment.
     mutating func migrateLegacyStaff() {
         let legacyIDs = ["miso", "mochi", "pepper", "clover", "pudding", "fig", "biscuit", "maple"]
@@ -133,17 +137,22 @@ struct Neighborhood: Codable, Sendable {
         state.staff = friends
         state.signColor = id == "garden" ? "7F9275" : "8F9FA9"
         state.journal = [friends.isEmpty ? "\(site.name) is ready to decorate. Move a friend here through Places before opening." : "\(site.name) is open. \(friends.map(\.name).joined(separator: " and ")) have come to make it their own."]
+        let garden = id == "garden"
         state.furniture = state.furniture.map { placed in
             var piece = placed
-            let category = Furniture.find(piece.furnitureID).category
-            if category == .tables { piece.furnitureID = id == "garden" ? "Tables-2" : "Tables-4" }
-            if category == .lamps { piece.furnitureID = id == "garden" ? "Lamps-1" : "Lamps-2" }
-            if category == .art { piece.furnitureID = id == "garden" ? "Wall art-1" : "Wall art-2" }
-            if category == .boards { piece.furnitureID = id == "garden" ? "Menu boards-1" : "Menu boards-2" }
+            let themed: (String, FurnitureLook)? = switch piece.item.category {
+            case .tables: garden ? ("cloth-table", .init(style: "floral", palette: "sage")) : ("wood-table", .init(style: "farmhouse", palette: "walnut"))
+            case .lamps: garden ? ("floor-lamp", .init(style: "lantern", palette: "cream")) : ("floor-lamp", .init(style: "library", palette: "emerald"))
+            case .art: garden ? ("framed-print", .init(style: "botanical", palette: "oak")) : ("framed-print", .init(style: "moonrise", palette: "walnut"))
+            case .boards: garden ? ("menu-board", .init(style: "paper", palette: "oak")) : ("menu-board", .init(style: "chalk", palette: "walnut"))
+            case .plants: garden ? ("plant-large", .init(style: "olive", palette: "sage")) : ("plant-large", .init(style: "palm", palette: "cream"))
+            default: nil
+            }
+            if let themed { piece.furnitureID = themed.0; piece.style = themed.1.style; piece.palette = themed.1.palette }
             return piece
         }
-        if id == "garden" { state.furniture.append(.init(furnitureID: "Plants-1", column: 0, row: 3)) }
-        if id == "bookshop" { state.furniture.append(.init(furnitureID: "Shelves-2", column: 0, row: 3)) }
+        if garden { state.furniture.append(.init(furnitureID: "plant-small", column: 0, row: 3, look: .init(style: "fern", palette: "terracotta"))) }
+        else { state.furniture.append(.init(furnitureID: "bookshelf", column: 0, row: 3, look: .init(style: "very-neat", palette: "walnut"))) }
         locations.append(.init(id: id, state: state))
         locations[0].state.note("A new place to belong: \(site.name). Visit through Places whenever you like.")
         return nil
@@ -314,7 +323,7 @@ struct Neighborhood: Codable, Sendable {
             locations[i].regularVisits += 1
             if locations[i].regularVisits >= 3 && !locations[i].regularGiftGiven {
                 locations[i].regularGiftGiven = true
-                locations[i].state.owned["Wall art-5", default: 0] += 1
+                locations[i].state.owned["gallery-trio", default: 0] += 1
                 locations[i].state.note("\(locations[i].regularName) brought a framed drawing for your walls. Find it in your owned wall art. You're part of their story now.")
             }
         }

@@ -160,61 +160,6 @@ struct PantryPanel: View {
         }
     }
 }
-struct DecorPanel: View {
-    @Bindable var store: GameStore
-    @State private var category: DecorCategory = .lamps
-    @State private var collectionOnly = false
-    var body: some View {
-        VStack(alignment:.leading,spacing:10) {
-            Text("Make it feel like you. Bought pieces stay yours; storing and rearranging are free.").font(.system(size:11,design:.rounded))
-            HStack {
-                Picker("Category",selection:$category) { ForEach(DecorCategory.allCases,id:\.self) { Text($0.rawValue) } }.tint(Color.moss)
-                Spacer()
-                Toggle("Owned",isOn:$collectionOnly).font(.system(size:11,design:.rounded)).tint(Color.moss)
-            }
-            HStack {
-                Button(store.removing ? "Stop storing" : "Store a piece") { store.removing.toggle(); store.selectedFurniture = nil }.buttonStyle(CozyButtonStyle())
-                Text("\(Furniture.all.count) pieces to discover").font(.system(size:10,design:.rounded))
-            }
-            Text("Reading nooks: \(store.game.readingNooks.count) of \(GameState.maxReaders). A comfy chair beside a lamp invites a reader to stay with a book and a warm drink.")
-                .font(.system(size:10,design:.rounded)).accessibilityIdentifier("readingNookHint")
-            LazyVGrid(columns:[GridItem(.flexible()),GridItem(.flexible())],spacing:8) {
-                ForEach(Furniture.all.filter { $0.category==category && (!collectionOnly || store.game.owned[$0.id,default:0]>0) }) { item in
-                    VStack(spacing:3) {
-                        FurniturePortrait(item:item).frame(height:50)
-                        Text(item.name).font(.system(size:12,weight:.bold,design:.serif)).lineLimit(1)
-                        if item.isComfy { Text("Comfy · reading nook by a lamp").font(.system(size:9,weight:.semibold,design:.rounded)).foregroundStyle(Color.moss) }
-                        if item.category == .lamps { Text("Lights the tiles around it").font(.system(size:9,weight:.semibold,design:.rounded)).foregroundStyle(Color.moss) }
-                        Text("\(item.price) coins · \(store.game.owned[item.id,default:0]) stored").font(.system(size:9,design:.rounded))
-                        if store.game.owned[item.id,default:0]>0 {
-                            Button("Place") { store.selectedFurniture=item.id; store.removing=false }.buttonStyle(CozyButtonStyle(accent:true)).accessibilityLabel("Place \(item.name) \(item.category.rawValue)")
-                        } else {
-                            Button("Buy") {
-                                let old = store.game.owned[item.id,default:0]
-                                store.perform { $0.buy(item.id) }
-                                if store.game.owned[item.id,default:0]>old { store.selectedFurniture=item.id; store.removing=false }
-                            }.buttonStyle(CozyButtonStyle()).accessibilityLabel("Buy \(item.name) \(item.category.rawValue)")
-                        }
-                    }.padding(6).frame(maxWidth:.infinity).background(Color(hex:"EEE3C8"))
-                }
-            }
-            Text("Floors & walls").font(.system(size:18,weight:.bold,design:.serif))
-            Text("All finishes are included. Try as many as you like.").font(.system(size:10,design:.rounded))
-            LazyVGrid(columns:[GridItem(.flexible()),GridItem(.flexible())],spacing:6) {
-                ForEach(FloorStyle.all) { floor in
-                    Button { store.game.floorID=floor.id; store.save() } label: {
-                        HStack(spacing:5) {
-                            Rectangle().fill(Color(hex:floor.dark)).frame(width:18,height:18)
-                            Text(floor.name).font(.system(size:10,weight:.semibold,design:.rounded))
-                            if store.game.floorID==floor.id { Image(systemName:"checkmark").font(.system(size:9)) }
-                        }.frame(maxWidth:.infinity,minHeight:36).background(Color(hex:floor.light))
-                    }.buttonStyle(.plain).accessibilityLabel("Use \(floor.name) floor").accessibilityValue(store.game.floorID == floor.id ? "Selected" : "Not selected")
-                }
-            }
-            Picker("Wallpaper",selection:$store.game.wallpaper) { ForEach(["Buttermilk","Rose linen","Sage stripe","Blue mist"],id:\.self) { Text($0) } }.tint(Color.moss)
-        }.disabled(store.game.phase != .preparation).onDisappear { store.save() }
-    }
-}
 struct JournalPanel: View {
     @Bindable var store: GameStore
     var body: some View {

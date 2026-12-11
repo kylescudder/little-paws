@@ -161,7 +161,7 @@ final class SimulationTests: XCTestCase {
     }
     func testDecorPurchasePlacementStorageConservesOwnership() {
         var game=GameState()
-        let id="Lamps-1"
+        let id="floor-lamp"
         let price=Furniture.find(id).price
         XCTAssertNil(game.buy(id))
         XCTAssertEqual(game.coins,900-price)
@@ -175,22 +175,22 @@ final class SimulationTests: XCTestCase {
     }
     func testPlacementRejectsOccupiedTilesWalkwaysAndInvalidWalls() {
         var game=GameState()
-        game.owned["Lamps-1"]=3
-        XCTAssertNotNil(game.place("Lamps-1",column:2,row:2))
-        XCTAssertNotNil(game.place("Lamps-1",column:3,row:1))
-        XCTAssertNotNil(game.place("Lamps-1",column:3,row:0))
-        XCTAssertNotNil(game.place("Lamps-1",column:10,row:3))
-        XCTAssertEqual(game.owned["Lamps-1"],3)
-        game.owned["Wall art-1"]=1
-        XCTAssertNotNil(game.place("Wall art-1",column:3,row:3))
-        XCTAssertNil(game.place("Wall art-1",column:6,row:0))
+        game.owned["floor-lamp"]=3
+        XCTAssertNotNil(game.place("floor-lamp",column:2,row:2))
+        XCTAssertNotNil(game.place("floor-lamp",column:3,row:1))
+        XCTAssertNotNil(game.place("floor-lamp",column:3,row:0))
+        XCTAssertNotNil(game.place("floor-lamp",column:10,row:3))
+        XCTAssertEqual(game.owned["floor-lamp"],3)
+        game.owned["framed-print"]=1
+        XCTAssertNotNil(game.place("framed-print",column:3,row:3))
+        XCTAssertNil(game.place("framed-print",column:6,row:0))
     }
     func testCannotOrderHireOrDecorateDuringService() {
         var game=GameState()
         _ = game.open()
         XCTAssertNotNil(game.order("beans",quantity:5,artisan:false))
         XCTAssertNotNil(game.hire("eddie"))
-        XCTAssertNotNil(game.buy("Lamps-1"))
+        XCTAssertNotNil(game.buy("floor-lamp"))
         XCTAssertNotNil(game.train("ollie"))
     }
     func testProgressionAddsRecipesAtNextMorning() {
@@ -215,12 +215,12 @@ final class SimulationTests: XCTestCase {
     func testSaveRoundTripPreservesWholeCafe() throws {
         var game=GameState()
         game.cafeName="The Tiny Teapot"
-        game.floorID="rose"
+        game.floorID="checker.rose"
         game.reputation=12
         _ = game.hire("eddie")
         _ = game.order("beans",quantity:5,artisan:true)
-        _ = game.buy("Lamps-1")
-        _ = game.place("Lamps-1",column:7,row:3)
+        _ = game.buy("floor-lamp")
+        _ = game.place("floor-lamp",column:7,row:3)
         _ = game.open()
         game.advance(16)
         let restored=try JSONDecoder().decode(GameState.self,from:JSONEncoder().encode(game))
@@ -233,10 +233,10 @@ final class SimulationTests: XCTestCase {
         XCTAssertEqual(restored.staff.count,3)
     }
     func testCatalogueHasBroadCustomizationAndNoDuplicateIDs() {
-        XCTAssertGreaterThanOrEqual(Furniture.all.count,40)
+        XCTAssertGreaterThanOrEqual(Furniture.all.reduce(0){$0+$1.looks},1000)
         XCTAssertEqual(Set(Furniture.all.map(\.id)).count,Furniture.all.count)
-        XCTAssertEqual(FloorStyle.all.count,6)
-        for category in DecorCategory.allCases { XCTAssertGreaterThanOrEqual(Furniture.all.filter{$0.category==category}.count,4) }
+        XCTAssertGreaterThanOrEqual(FloorStyle.all.count,7)
+        for category in DecorCategory.allCases { XCTAssertGreaterThanOrEqual(Furniture.all.filter{$0.category==category}.count,2) }
     }
 }
 

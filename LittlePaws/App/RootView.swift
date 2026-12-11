@@ -15,7 +15,7 @@ struct RootView: View {
     @State private var showSaveWarning = false
     @Environment(\.scenePhase) private var scenePhase
     private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
-    private var isDecorating: Bool { store.selectedFurniture != nil || store.removing }
+    private var isDecorating: Bool { store.isDecorating }
 
     var body: some View {
         GeometryReader { geometry in
@@ -79,6 +79,7 @@ struct RootView: View {
         .onChange(of: scenePhase) { _, phase in if phase != .active { store.paused = true; store.save() } else { store.refreshCalendar() } }
         .onChange(of: store.selectedFurniture) { _, selected in if selected != nil { panel = nil } }
         .onChange(of: store.removing) { _, removing in if removing { panel = nil } }
+        .onChange(of: store.restyling) { _, restyling in if restyling { panel = nil } }
         .onChange(of: store.neighborhood.activeID) { _, _ in camera = CafeCamera() }
         .onAppear { showSaveWarning = store.saveWarning != nil }
         .alert("Saved café needs attention", isPresented: $showSaveWarning) {
@@ -125,8 +126,7 @@ struct RootView: View {
             } else {
                 Button {
                     panel = nil
-                    store.selectedFurniture = nil
-                    store.removing = false
+                    store.stopDecorating()
                     store.open()
                 } label: { Label("Open café", systemImage: "sun.max") }
                     .buttonStyle(CozyButtonStyle(accent: true)).clipShape(RoundedRectangle(cornerRadius: 10))
@@ -141,8 +141,7 @@ struct RootView: View {
             ForEach(GamePanel.allCases) { item in
                 Button {
                     panel = panel == item ? nil : item
-                    store.selectedFurniture = nil
-                    store.removing = false
+                    store.stopDecorating()
                 } label: {
                     VStack(spacing: 4) {
                         Image(systemName: item.icon).font(.system(size: 18))
@@ -156,47 +155,67 @@ struct RootView: View {
             .frame(maxWidth: .infinity)
     }
 
+    /// The piece whose look the dock can change: the one being placed, or the one being restyled.
+    private var dockTarget: (item: Furniture, look: FurnitureLook)? {
+        if let selected = store.selectedFurniture { return (Furniture.find(selected), store.look(for: selected)) }
+        if let piece = store.restyleTargetPiece { return (piece.item, piece.look) }
+        return nil
+    }
+    private var dockTitle: String {
+        if store.removing { return "Tap a piece to store it" }
+        if store.restyling { return store.restyleTargetPiece.map { "Restyling \($0.item.name)" } ?? "Tap a piece to restyle it" }
+        return "Placing \(Furniture.find(store.selectedFurniture ?? "").name)"
+    }
     private var placementDock: some View {
         HStack(spacing: 10) {
-            if let selected = store.selectedFurniture {
-                FurniturePortrait(item: Furniture.find(selected)).frame(width: 36, height: 38)
-            } else { Image(systemName: "archivebox").font(.system(size: 20)).foregroundStyle(Color.moss) }
-            VStack(alignment: .leading, spacing: 3) {
-                Text(store.removing ? "Tap a piece to store it" : "Placing \(Furniture.find(store.selectedFurniture ?? "").name)")
-                    .font(.system(size: 12, weight: .bold, design: .rounded))
-                Text("Tap a tile · drag to look around · pinch to zoom")
-                    .font(.system(size: 9, design: .rounded)).foregroundStyle(Color.moss)
+            if let target = dockTarget {
+                FurniturePortrait(item: target.item, look: target.look).frame(width: 36, height: 38)
+            } else {
+                Image(systemName: store.restyling ? "paintbrush" : "archivebox").font(.system(size: 20)).foregroundStyle(Color.moss)
             }
+            VStack(alignment: .leading, spacing: 3) {
+                Text(dockTitle).font(.system(size: 12, weight: .bold, design: .rounded)).lineLimit(1)
+                Text(dockTarget.map { "\($0.item.style($0.look.style).name) · \($0.item.palette($0.look.palette).name)" } ?? "Tap a tile · drag to look around · pinch to zoom")
+                    .font(.system(size: 9, design: .rounded)).foregroundStyle(Color.moss).lineLimit(1)
+                    .accessibilityIdentifier("dockLook")
+            }.frame(minWidth: 120, alignment: .leading).fixedSize(horizontal: dockTarget == nil, vertical: false)
+            if let target = dockTarget {
+                LookPicker(item: target.item, look: target.look, layout: .strip) { look in
+                    if store.restyling { store.restyle(look) } else { store.choose(look, for: target.item.id) }
+                }
+            } else { Spacer(minLength: 4) }
             Button("Catalogue") {
-                store.selectedFurniture = nil
-                store.removing = false
+                store.stopDecorating()
                 panel = .decorate
             }.buttonStyle(CozyButtonStyle())
-            Button("Done") { store.selectedFurniture = nil; store.removing = false }
+            Button("Done") { store.stopDecorating() }
                 .buttonStyle(CozyButtonStyle(accent: true)).accessibilityIdentifier("finishDecorating")
-        }.padding(7).floatingPaper(radius: 14).frame(maxWidth: .infinity)
+        }.padding(7).floatingPaper(radius: 14).frame(maxWidth: dockTarget == nil ? 560 : 860)
     }
     @ViewBuilder private func managementPanel(_ panel: GamePanel) -> some View {
         VStack(spacing:0) {
             HStack {
                 Text(panel == .team ? "The little team" : panel.rawValue).font(.system(size:19,weight:.bold,design:.serif))
                 Spacer()
-                Button { self.panel = nil; store.selectedFurniture = nil; store.removing = false } label: { Image(systemName:"xmark").frame(width:32,height:36) }.buttonStyle(.plain).accessibilityLabel("Close panel")
+                Button { self.panel = nil; store.stopDecorating() } label: { Image(systemName:"xmark").frame(width:32,height:36) }.buttonStyle(.plain).accessibilityLabel("Close panel")
             }.padding(.horizontal,12)
             Rectangle().fill(Color(hex:"D3BD94")).frame(height:1)
-            ScrollView {
-                Group {
-                    switch panel {
-                    case .menu: MenuPanel(store:store)
-                    case .team: StaffPanel(store:store)
-                    case .pantry: PantryPanel(store:store)
-                    case .decorate: DecorPanel(store:store)
-                    case .journal: JournalPanel(store:store)
-                    case .manager: ManagerPanel(store:store)
-                    case .places: PlacesPanel(store:store)
-                    case .settings: CafeSettingsPanel(store:store)
-                    }
-                }.padding(12)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    Color.clear.frame(height: 0).id("panelTop")
+                    Group {
+                        switch panel {
+                        case .menu: MenuPanel(store:store)
+                        case .team: StaffPanel(store:store)
+                        case .pantry: PantryPanel(store:store)
+                        case .decorate: DecorPanel(store:store) { proxy.scrollTo("panelTop", anchor: .top) }
+                        case .journal: JournalPanel(store:store)
+                        case .manager: ManagerPanel(store:store)
+                        case .places: PlacesPanel(store:store)
+                        case .settings: CafeSettingsPanel(store:store)
+                        }
+                    }.padding(12)
+                }
             }
         }
     }
