@@ -1,13 +1,13 @@
 # Little Paws TestFlight
 
-The app target/scheme is `CatCafe`, display name **Little Paws**, bundle ID
-`uk.co.kylescudder.catcafe`, minimum iOS 18, landscape iPhone and iPad. There
+The app target/scheme is `LittlePaws`, display name **Little Paws**, bundle ID
+`uk.co.kylescudder.littlepaws`, minimum iOS 18, landscape iPhone and iPad. There
 are no extensions, purchases, remote services, tracking or account features.
 
 ## One-time Apple and GitHub setup
 
 1. Register the explicit bundle identifier in the correct paid Apple Developer
-   team. Create its iOS App Store Connect record (SKU `cat-cafe` is suitable).
+   team. Create its iOS App Store Connect record (SKU `little-paws` is suitable).
    Confirm the chosen display name is available; only Apple can establish that.
 2. Use an App Store Connect team API key with upload access. Its key ID,
    issuer UUID and P8 populate the three matching Actions secrets in README.
@@ -15,7 +15,7 @@ are no extensions, purchases, remote services, tracking or account features.
    password-protected P12. Reuse the house distribution certificate if its
    private key is available. Never revoke a certificate used by another app.
 4. Create an **App Store Connect** distribution profile named exactly
-   **CatCafe App Store** for this bundle ID and that certificate. Development,
+   **LittlePaws App Store** for this bundle ID and that certificate. Development,
    ad hoc, enterprise, expired or different-app profiles fail CI preflight.
 5. Set the eight Actions secrets listed in README. Encode the P12 and profile
    as single-line base64. The raw P8 secret retains its actual line breaks.

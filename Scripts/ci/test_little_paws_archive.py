@@ -3,15 +3,15 @@ import importlib.util
 import unittest
 from pathlib import Path
 
-spec = importlib.util.spec_from_file_location("cafe_archive", Path(__file__).with_name("verify-cafe-archive.py"))
+spec = importlib.util.spec_from_file_location("little_paws_archive", Path(__file__).with_name("verify-little-paws-archive.py"))
 archive = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(archive)
 
 
-class CafeArchiveTests(unittest.TestCase):
+class LittlePawsArchiveTests(unittest.TestCase):
     def setUp(self):
         self.info = {
-            "CFBundleIdentifier": "uk.co.kylescudder.catcafe", "CFBundleDisplayName": "Little Paws",
+            "CFBundleIdentifier": "uk.co.kylescudder.littlepaws", "CFBundleDisplayName": "Little Paws",
             "CFBundleVersion": "42.2", "ITSAppUsesNonExemptEncryption": False, "UIDeviceFamily": [1, 2],
             "UISupportedInterfaceOrientations": ["UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"],
             "UISupportedInterfaceOrientations~ipad": ["UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"],

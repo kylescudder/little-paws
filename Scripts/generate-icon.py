@@ -30,6 +30,6 @@ scale = 8
 raw = b"".join(b"\0" + b"".join(bytes.fromhex(c)*scale for c in row) for row in pixels for _ in range(scale))
 def chunk(kind,data):
     return struct.pack(">I",len(data))+kind+data+struct.pack(">I",zlib.crc32(kind+data)&0xffffffff)
-output=Path(__file__).resolve().parents[1]/"CatCafe/Resources/Assets.xcassets/AppIcon.appiconset/Icon.png"
+output=Path(__file__).resolve().parents[1]/"LittlePaws/Resources/Assets.xcassets/AppIcon.appiconset/Icon.png"
 output.parent.mkdir(parents=True,exist_ok=True)
 output.write_bytes(b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",1024,1024,8,2,0,0,0))+chunk(b"IDAT",zlib.compress(raw))+chunk(b"IEND",b""))

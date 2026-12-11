@@ -5,10 +5,10 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - 'CatCafe/**'
-      - 'CatCafeTests/**'
-      - 'CatCafeUITests/**'
-      - 'CatCafeWidgets/**'
+      - 'LittlePaws/**'
+      - 'LittlePawsTests/**'
+      - 'LittlePawsUITests/**'
+      - 'LittlePawsWidgets/**'
       - 'project.yml'
       - 'Config/**'
       - 'Scripts/**'
@@ -16,10 +16,10 @@ on:
   push:
     branches: [main]
     paths:
-      - 'CatCafe/**'
-      - 'CatCafeTests/**'
-      - 'CatCafeUITests/**'
-      - 'CatCafeWidgets/**'
+      - 'LittlePaws/**'
+      - 'LittlePawsTests/**'
+      - 'LittlePawsUITests/**'
+      - 'LittlePawsWidgets/**'
       - 'project.yml'
       - 'Config/**'
       - 'Scripts/**'
@@ -38,7 +38,7 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 30
     env:
-      SCHEME: CatCafe
+      SCHEME: LittlePaws
     steps:
       - name: Checkout
         uses: actions/checkout@v4
