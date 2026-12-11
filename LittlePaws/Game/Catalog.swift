@@ -43,11 +43,11 @@ struct Furniture: Identifiable, Sendable {
     static let all: [Furniture] = {
         var items: [Furniture] = []
         let groups: [(DecorCategory, [(String, String)])] = [
-            (.shelves, [("Story nook", "B68D67"), ("Open oak", "C2A074"), ("Tiny library", "826652"), ("Sage cubbies", "90A07F"), ("Record shelf", "9D7C6B")]),
-            (.tables, [("Honey oak", "BC8252"), ("Picnic", "AA6352"), ("Sage bistro", "7F9B78"), ("Pink terrazzo", "D99F9A"), ("Walnut", "775345"), ("Cloud white", "E9DCC0")]),
+            (.shelves, [("Story nook", "AE7D4D"), ("Open oak", "C59A5E"), ("Tiny library", "826652"), ("Sage cubbies", "90A07F"), ("Record shelf", "9D7C6B")]),
+            (.tables, [("Honey oak", "B97A42"), ("Picnic", "AA6352"), ("Sage bistro", "93966B"), ("Pink terrazzo", "D99F9A"), ("Walnut", "775345"), ("Cloud white", "E9DCC0")]),
             (.chairs, [("Spindle", "B47C50"), ("Velvet", "B78591"), ("Mint stool", "8BAC96"), ("Wicker", "CDAE71"), ("Mushroom", "C87860")]),
-            (.lamps, [("Mushroom", "D88365"), ("Paper lantern", "E9CE8C"), ("Library", "77936E"), ("Tulip", "C795AF"), ("Amber globe", "DAAB59"), ("Star", "E8CF87")]),
-            (.plants, [("Monstera", "69875F"), ("Little fern", "87A66F"), ("Olive tree", "7A8B64"), ("Wildflowers", "C58D9C"), ("Trailing ivy", "728C64"), ("Cactus", "89A279")]),
+            (.lamps, [("Mushroom", "D27B49"), ("Paper lantern", "E9CE8C"), ("Library", "77936E"), ("Tulip", "C795AF"), ("Amber globe", "DAAB59"), ("Star", "E8CF87")]),
+            (.plants, [("Monstera", "718456"), ("Little fern", "87A66F"), ("Olive tree", "7A8B64"), ("Wildflowers", "C58D9C"), ("Trailing ivy", "728C64"), ("Cactus", "89A279")]),
             (.art, [("Sleepy cat", "B98461"), ("Botanical", "89976A"), ("Moonrise", "B69BAD"), ("Tiny seaside", "8AAFB1"), ("Croissant club", "CFA06B"), ("Gallery trio", "AA725A")]),
             (.counters, [("Oak bakery", "BE8A5C"), ("Sage kitchen", "91A286"), ("Rose tile", "C28E87"), ("Walnut bar", "7E5B4D")]),
             (.rugs, [("Patchwork", "B88474"), ("Meadow", "9CA67D"), ("Strawberry", "CD8C8B"), ("Woven oat", "CCB184"), ("Night garden", "9095AB")]),
@@ -68,8 +68,8 @@ struct FloorStyle: Identifiable, Sendable {
     var light: String
     var dark: String
     static let all: [FloorStyle] = [
-        .init(id: "oak", name: "Honey oak", light: "D3AA79", dark: "C59B6D"),
-        .init(id: "checker", name: "Sage checker", light: "E4DDC5", dark: "A1AA8B"),
+        .init(id: "oak", name: "Honey oak", light: "D5A05E", dark: "C28A4F"),
+        .init(id: "checker", name: "Sage checker", light: "EBDDCA", dark: "ACA67F"),
         .init(id: "rose", name: "Rose tile", light: "E8C6B7", dark: "CCAA9C"),
         .init(id: "walnut", name: "Walnut", light: "A48065", dark: "94735D"),
         .init(id: "butter", name: "Buttercream", light: "EFE1B9", dark: "DACA9F"),

@@ -100,12 +100,12 @@ struct CafeScene: View {
         let evening = game.phase == .service || game.phase == .review ? max(0,Double(game.tick)/Double(GameState.dayLength)-0.4) : 0
         p.outdoors(in:CGRect(x:-250,y:-160,width:1000,height:630),season:season,weather:weather,time:time,evening:evening)
         p.rect(24,38,458,258,"9B9D78")
-        p.rect(20,25,460,263,"7B624A")
-        p.rect(25,30,450,252,"ECD8AE")
-        let wall = game.wallpaper == "Rose linen" ? "DBB7A9" : game.wallpaper == "Sage stripe" ? "BDCAA5" : game.wallpaper == "Blue mist" ? "BDCBCD" : "EFDFBA"
+        p.rect(20,25,460,263,"67432E")
+        p.rect(25,30,450,252,"E8BD7C")
+        let wall = game.wallpaper == "Rose linen" ? "DDAF95" : game.wallpaper == "Sage stripe" ? "C9C8A0" : game.wallpaper == "Blue mist" ? "BDCBCD" : "F1D09A"
         p.rect(30,35,440,65,wall)
         for x in stride(from: 35, to: 470, by: 14) { p.rect(Double(x),35,1,63,game.wallpaper == "Sage stripe" ? "A1B18C" : "E1CEAB") }
-        p.rect(30,94,440,6,"AA845D"); p.rect(30,98,440,3,"8F7153")
+        p.rect(30,94,440,6,"A27143"); p.rect(30,98,440,3,"795234")
         for row in 0..<6 {
             for col in 0..<10 {
                 let x = 30+Double(col)*44, y = 100+Double(row)*31
@@ -134,15 +134,15 @@ struct CafeScene: View {
         }
         // Deep wooden window frames shelter the café from the changing garden.
         for x in [83.0, 214.0] {
-            p.rect(x-3,41,65,53,"705B4D")
-            p.rect(x-1,43,61,49,"B18D65")
+            p.rect(x-3,41,65,53,"624632")
+            p.rect(x-1,43,61,49,"B27C48")
             p.outdoors(in:CGRect(x:x+3,y:46,width:53,height:41),season:season,weather:weather,time:time,evening:evening)
             p.rect(x+27,45,3,43,"E8D5AD"); p.rect(x+3,65,53,2,"E8D5AD")
             p.rect(x+30,46,1,40,"88765F"); p.rect(x+3,67,53,1,"88765F")
-            p.rect(x-5,40,70,4,"775C46"); p.rect(x-3,40,66,1,"BD9971")
+            p.rect(x-5,40,70,4,"70482F"); p.rect(x-3,40,66,1,"D5A369")
             for side in [x,x+48] {
-                p.rect(side,45,10,31,"BD8E79")
-                p.rect(side+1,45,2,30,"D3A58D"); p.rect(side+7,45,2,30,"A87565")
+                p.rect(side,45,10,31,"BE7B56")
+                p.rect(side+1,45,2,30,"DAA17A"); p.rect(side+7,45,2,30,"945C43")
                 for dy in stride(from:46,to:75,by:5) { p.rect(side,Double(dy),10,1,"E6BCA0") }
                 p.rect(side+2,72,6,3,"D7B890")
             }
@@ -201,19 +201,29 @@ struct CafeScene: View {
         p.rect(20,30,10,258,"A7835E"); p.rect(470,30,10,258,"A7835E")
         p.rect(24,30,3,249,"C1A179"); p.rect(472,30,3,249,"C1A179")
         p.rect(342,282,76,6,"D3B68B"); p.rect(348,288,64,5,"BCA77F")
-        // Cool ambient shade makes the warm material highlights and chosen lamps read clearly.
-        let ambient = (weather.kind == .rain || weather.kind == .cloudy ? 0.10 : 0.025) + evening*0.13
-        p.context.fill(Path(CGRect(x:30,y:35,width:440,height:247)),with:.color(Color(hex:"3C475D").opacity(ambient)))
+        // Toasted-cream walls and amber bounce light make a shelter against the blue-grey rain.
+        // Cut out the glass so the indoor warmth never washes over the outdoor weather.
+        var interior = Path(CGRect(x:30,y:35,width:440,height:247))
+        for x in [86.0,217.0] { interior.addRect(CGRect(x:x,y:46,width:53,height:41)) }
         var lightContext = p.context
-        lightContext.clip(to:Path(CGRect(x:30,y:35,width:440,height:247)))
+        lightContext.clip(to:interior,style:FillStyle(eoFill:true))
         let lighting = PixelPainter(context:lightContext)
-        for x in [110.0,241.0] { lighting.lightPool(x,112,width:73,height:25,strength:weather.kind == .clear ? 0.11 : 0.035) }
+        let rainy = weather.kind == .rain || weather.kind == .cloudy
+        let shade = (rainy ? 0.18 : 0.065) + evening*0.18
+        lightContext.fill(interior,with:.color(Color(hex:"50363B").opacity(shade)))
+        lightContext.fill(interior,with:.color(Color(hex:"EDAA57").opacity(rainy ? 0.09 : 0.045)))
+        // The window glow is daylight; the richer, local pools belong only to placed lamps.
+        for x in [110.0,241.0] { lighting.lightPool(x,112,width:73,height:25,strength:weather.kind == .clear ? 0.10 : 0.025) }
         for placed in game.furniture where Furniture.find(placed.furnitureID).category == .lamps {
             let xx = 52+Double(placed.column)*44
             let yy = placed.row == 0 ? 83.0 : 115+Double(placed.row)*31
-            lighting.lightPool(xx,yy+5,width:76,height:36,strength:0.09+evening*0.04)
-            lighting.lightPool(xx,yy-22,width:37,height:29,strength:0.075)
-            lighting.lightPool(xx,yy-22,width:20,height:16,strength:0.09)
+            let warmth = rainy ? 1.35 : 1.0
+            lighting.lightPool(xx,yy+4,width:112,height:60,strength:0.07*warmth)
+            lighting.lightPool(xx,yy+4,width:82,height:40,strength:0.11*warmth)
+            lighting.lightPool(xx,yy+3,width:48,height:23,strength:0.11*warmth)
+            lighting.lightPool(xx,yy-22,width:56,height:40,strength:0.075*warmth)
+            lighting.lightPool(xx,yy-22,width:32,height:24,strength:0.12*warmth)
+            lighting.lightPool(xx,yy-20,width:16,height:11,strength:0.19)
         }
         if store.selectedFurniture != nil || store.removing {
             for row in 0..<6 { for col in 0..<10 {

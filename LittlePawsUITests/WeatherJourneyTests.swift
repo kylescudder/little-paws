@@ -30,6 +30,8 @@ import XCTest
     func testAutumnRainAndLeaves() {
         _=scene(season:"autumn",weather:"rain")
         capture("autumn-rain-and-leaves")
+        _=scene(season:"autumn",weather:"rain",evening:true)
+        capture("rainy-afternoon-amber-lamps")
     }
     func testSummerClearSkyAndMaterialDetails() {
         let app=scene(season:"summer",weather:"clear")

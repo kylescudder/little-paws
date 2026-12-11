@@ -5,10 +5,10 @@ extension Color {
         let value = UInt64(hex, radix: 16) ?? 0
         self.init(.sRGB, red: Double((value >> 16) & 255) / 255, green: Double((value >> 8) & 255) / 255, blue: Double(value & 255) / 255, opacity: 1)
     }
-    static let ink = Color(hex: "514538")
-    static let paper = Color(hex: "FFF5DE")
-    static let moss = Color(hex: "697E62")
-    static let clay = Color(hex: "B66F54")
+    static let ink = Color(hex: "513525")
+    static let paper = Color(hex: "FFF0D2")
+    static let moss = Color(hex: "77633F")
+    static let clay = Color(hex: "BC7250")
 }
 struct CozyButtonStyle: ButtonStyle {
     var accent = false
@@ -17,7 +17,7 @@ struct CozyButtonStyle: ButtonStyle {
             .font(.system(size: 12, weight: .bold, design: .rounded))
             .padding(.horizontal, 12).frame(minHeight: 40)
             .foregroundStyle(accent ? Color.paper : Color.ink)
-            .background(accent ? Color.moss : Color(hex: "EADFBC"))
+            .background(accent ? Color.moss : Color(hex: "EFD9AD"))
             .overlay(Rectangle().strokeBorder(Color.ink.opacity(0.22), lineWidth: 1.5))
             .offset(y: configuration.isPressed ? 2 : 0)
             .opacity(configuration.isPressed ? 0.8 : 1)
@@ -27,7 +27,7 @@ struct PaperBox<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
         content.padding(12).background(Color.paper)
-            .overlay(Rectangle().strokeBorder(Color(hex: "D3BD94"), lineWidth: 2))
+            .overlay(Rectangle().strokeBorder(Color(hex: "CCA36E"), lineWidth: 2))
     }
 }
 struct PanelTitle: View {
@@ -47,8 +47,8 @@ private struct FloatingPaper: ViewModifier {
         content
             .background(Color.paper.opacity(0.97), in: RoundedRectangle(cornerRadius: radius))
             .clipShape(RoundedRectangle(cornerRadius: radius))
-            .overlay(RoundedRectangle(cornerRadius: radius).strokeBorder(Color(hex: "B89C72").opacity(0.8), lineWidth: 1.5))
-            .shadow(color: Color(hex: "57442F").opacity(0.22), radius: 7, x: 0, y: 4)
+            .overlay(RoundedRectangle(cornerRadius: radius).strokeBorder(Color(hex: "BA8B56").opacity(0.8), lineWidth: 1.5))
+            .shadow(color: Color(hex: "573424").opacity(0.22), radius: 7, x: 0, y: 4)
     }
 }
 extension View {

@@ -24,8 +24,8 @@ extension PixelPainter {
         let palette = OutdoorPalette(season:season)
         let x=bounds.minX, y=bounds.minY, w=bounds.width, h=bounds.height
         let wet = weather.kind == .rain || weather.kind == .cloudy
-        p.rect(x,y,w,h,palette.sky)
-        p.rect(x,y+h*0.45,w,h*0.55,palette.horizon)
+        p.rect(x,y,w,h,wet ? "8096A4" : palette.sky)
+        p.rect(x,y+h*0.45,w,h*0.55,wet ? "ACB9B9" : palette.horizon)
         p.rect(x,y+h*0.67,w,h*0.33,palette.ground)
         if weather.kind == .clear {
             p.rect(x+w*0.72,y+h*0.15,8,6,"F5E3A4")
@@ -66,7 +66,7 @@ extension PixelPainter {
             }
         }
         if wet || evening > 0 {
-            p.context.fill(Path(bounds),with:.color(Color(hex:"344E6E").opacity(wet ? 0.16 + evening*0.15 : evening*0.25)))
+            p.context.fill(Path(bounds),with:.color(Color(hex:"344E6E").opacity(wet ? 0.24 + evening*0.20 : evening*0.25)))
         }
         // Precipitation is clipped to outdoors, never painted over the café or its controls.
         if weather.kind == .rain || weather.kind == .snow {
@@ -98,7 +98,7 @@ extension PixelPainter {
         // Quantised scanlines keep the glow on the artwork's pixel grid.
         for band in stride(from:-height/2,to:height/2,by:2) {
             let halfWidth = sqrt(max(0,1-pow(band/(height/2),2))) * width/2
-            context.fill(Path(CGRect(x:floor(x-halfWidth),y:floor(y+band),width:floor(halfWidth*2),height:2)),with:.color(Color(hex:"FFD795").opacity(strength)))
+            context.fill(Path(CGRect(x:floor(x-halfWidth),y:floor(y+band),width:floor(halfWidth*2),height:2)),with:.color(Color(hex:"FFCB78").opacity(strength)))
         }
     }
 }
