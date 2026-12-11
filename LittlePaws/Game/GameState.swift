@@ -64,8 +64,6 @@ struct GameEvent: Codable, Sendable {
 }
 struct GameState: Codable, Sendable {
     static let dayLength = 300
-    static let columns = 10
-    static let rows = 6
     var version = 1
     var cafeName = "Little Paws"
     var signColor = "7F9275"
@@ -90,6 +88,19 @@ struct GameState: Codable, Sendable {
         .init(furnitureID: "framed-print", column: 0, row: 0, look: .init(style: "cat", palette: "walnut")),
         .init(furnitureID: "menu-board", column: 3, row: 0, look: .init(style: "train", palette: "walnut"))
     ]
+    /// 2×2 squares bought beyond the original room, in the order they were bought.
+    /// Missing in saves from before expansion.
+    var extraPlots: [RoomPlot]?
+    var plots: Set<RoomPlot> { CafeRoom.original.union(extraPlots ?? []) }
+    var expansionCount: Int { extraPlots?.count ?? 0 }
+    func contains(column: Int, row: Int) -> Bool { plots.contains(.containing(column: column, row: row)) }
+    /// A tile with no café above it carries the back wall; only wall pieces hang there.
+    func isWallTile(column: Int, row: Int) -> Bool { contains(column: column, row: row) && !contains(column: column, row: row - 1) }
+    /// The aisle behind the counter and the one by the door stay clear for the cats.
+    func isWalkway(_ row: Int) -> Bool { CafeRoom.walkways.contains(row) }
+    var buyablePlots: [RoomPlot] { CafeRoom.lot.filter { CafeRoom.problem(buying: $0, owned: plots) == nil } }
+    /// The price of the next square, or nil once there is nowhere left to grow.
+    var nextExpansionCost: Int? { buyablePlots.isEmpty ? nil : CafeRoom.cost(number: expansionCount + 1) }
     var floor: SurfaceFinish { FloorStyle.resolve(floorID) }
     var wall: SurfaceFinish { WallStyle.resolve(wallpaper) }
     var owned: [String: Int] = [:]
@@ -113,7 +124,7 @@ struct GameState: Codable, Sendable {
     var readingNooks: [PlacedFurniture] {
         let lamps = furniture.filter { Furniture.find($0.furnitureID).category == .lamps }
         let nooks = furniture.filter { chair in
-            Furniture.find(chair.furnitureID).isComfy && chair.row > 1 &&
+            Furniture.find(chair.furnitureID).isComfy && !isWallTile(column: chair.column, row: chair.row) &&
                 lamps.contains { abs($0.column - chair.column) <= 1 && abs($0.row - chair.row) <= 1 }
         }
         return Array(nooks.sorted { ($0.row, $0.column) < ($1.row, $1.column) }.prefix(Self.maxReaders))
@@ -302,19 +313,44 @@ struct GameState: Codable, Sendable {
     }
     mutating func place(_ id: String, look: FurnitureLook? = nil, column: Int, row: Int) -> String? {
         guard phase == .preparation else { return "Decorate before opening." }
-        guard (0..<Self.columns).contains(column), (0..<Self.rows).contains(row) else { return "Choose a spot inside the café." }
+        guard contains(column: column, row: row) else { return "Choose a spot inside the café." }
         guard owned[id, default: 0] > 0 else { return "Choose a piece from your collection first." }
         guard !furniture.contains(where: { $0.column == column && $0.row == row }) else { return "That spot is occupied. Store the existing piece first." }
         // Leave a clear corridor along the front of the café and behind the counter.
-        guard row != 1 && row != 5 else { return "Keep this walkway clear for your cats." }
+        guard !isWalkway(row) else { return "Keep this walkway clear for your cats." }
         let item = Furniture.find(id)
         if item.category == .art || item.category == .boards {
-            guard row == 0 else { return "Wall pieces belong on the back wall (top row)." }
+            guard isWallTile(column: column, row: row) else { return "Wall pieces belong on the back wall." }
         } else {
-            guard row > 1 else { return "Choose a spot on the café floor." }
+            guard !isWallTile(column: column, row: row) else { return "Choose a spot on the café floor." }
         }
         owned[id, default: 0] -= 1
         furniture.append(.init(furnitureID: id, column: column, row: row, look: item.validLook(style: look?.style, palette: look?.palette)))
+        return nil
+    }
+    /// Buys one 2×2 square that touches the café. Each square costs more than the last. Placed
+    /// furniture keeps its tile; a wall piece whose wall has been knocked through moves back to
+    /// the new wall in the same column, or into storage if that spot is taken.
+    mutating func expand(_ plot: RoomPlot) -> String? {
+        guard phase == .preparation else { return "Plan building work before opening, while the café is quiet." }
+        if let problem = CafeRoom.problem(buying: plot, owned: plots) { return problem }
+        let cost = CafeRoom.cost(number: expansionCount + 1)
+        guard coins >= cost else { return "Save \(cost.formatted()) coins to expand the café." }
+        coins -= cost
+        report.investments += cost
+        extraPlots = (extraPlots ?? []) + [plot]
+        for index in furniture.indices.reversed() {
+            let piece = furniture[index]
+            guard piece.item.category == .art || piece.item.category == .boards,
+                  !isWallTile(column: piece.column, row: piece.row) else { continue }
+            var row = piece.row
+            while !isWallTile(column: piece.column, row: row) { row -= 1 }
+            if furniture.contains(where: { $0.column == piece.column && $0.row == row }) {
+                owned[piece.furnitureID, default: 0] += 1
+                furniture.remove(at: index)
+            } else { furniture[index].row = row }
+        }
+        note("The builders knocked through for a new corner \(CafeRoom.describe(plot)). \(cafeName) has more floor to fill.")
         return nil
     }
     /// Repainting, re-covering and rearranging what is already yours is always free.

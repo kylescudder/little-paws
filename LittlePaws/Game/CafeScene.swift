@@ -22,43 +22,50 @@ struct CafeScene: View {
     }
     var body: some View {
         GeometryReader { geometry in
-            let scale = max(geometry.size.width / 500, geometry.size.height / 310) * camera.zoom * magnification
+            let layout = CafeLayout(store.game)
+            let bounds = layout.bounds
+            let sceneWidth = bounds.width, sceneHeight = bounds.height
+            let fill = max(geometry.size.width / sceneWidth, geometry.size.height / sceneHeight)
+            // A bigger café can be pinched out far enough to see the whole room at once.
+            let minZoom = min(0.85, min(geometry.size.width / sceneWidth, geometry.size.height / sceneHeight) / fill)
+            let scale = fill * camera.zoom * magnification
+            // Panning reaches every corner of a room that is wider or deeper than the screen.
+            let panX = max(geometry.size.width * 0.45, (sceneWidth * fill - geometry.size.width) / 2 + geometry.size.width * 0.25)
+            let panY = max(geometry.size.height * 0.5, (sceneHeight * fill - geometry.size.height) / 2 + geometry.size.height * 0.25)
             let origin = CGPoint(
-                x: (geometry.size.width-500*scale)/2 + camera.offset.width + drag.width,
-                y: (geometry.size.height-310*scale)/2 + camera.offset.height + drag.height
+                x: (geometry.size.width-sceneWidth*scale)/2 + camera.offset.width + drag.width,
+                y: (geometry.size.height-sceneHeight*scale)/2 + camera.offset.height + drag.height
             )
             TimelineView(.animation(minimumInterval: 0.25, paused: motionIsReduced || (store.paused && store.game.phase == .service))) { timeline in
                 Canvas { context, _ in
                     var ctx = context
                     ctx.translateBy(x: origin.x, y: origin.y)
                     ctx.scaleBy(x: scale, y: scale)
-                    draw(PixelPainter(context: ctx), time: motionIsReduced || (store.paused && store.game.phase == .service) ? 0 : timeline.date.timeIntervalSinceReferenceDate)
+                    ctx.translateBy(x: -bounds.minX, y: -bounds.minY)
+                    draw(PixelPainter(context: ctx), layout: layout, time: motionIsReduced || (store.paused && store.game.phase == .service) ? 0 : timeline.date.timeIntervalSinceReferenceDate)
                 }
             }
             .background(Color(hex: "C2CCA5"))
             .clipped()
             .contentShape(Rectangle())
             .onTapGesture { point in
-                let x = (point.x-origin.x)/scale
-                let y = (point.y-origin.y)/scale
-                let col = Int(floor((x-30)/44))
-                let row = y < 100 ? 0 : Int(floor((y-100)/31))
+                let scenePoint = CGPoint(x: (point.x-origin.x)/scale + bounds.minX, y: (point.y-origin.y)/scale + bounds.minY)
                 if store.isDecorating {
-                    if x >= 30, x < 470, y >= 45, y < 286 { store.place(column: col, row: row) }
-                } else { onRoomTap(interaction(at: CGPoint(x: x, y: y))) }
+                    if let tile = layout.tile(at: scenePoint) { store.place(column: tile.column, row: tile.row) }
+                } else { onRoomTap(interaction(at: scenePoint, layout: layout)) }
             }
             .simultaneousGesture(
                 DragGesture(minimumDistance: 10)
                     .updating($drag) { value, state, _ in state = value.translation }
                     .onEnded { value in
-                        camera.offset.width = min(geometry.size.width * 0.45, max(-geometry.size.width * 0.45, camera.offset.width + value.translation.width))
-                        camera.offset.height = min(geometry.size.height * 0.5, max(-geometry.size.height * 0.5, camera.offset.height + value.translation.height))
+                        camera.offset.width = min(panX, max(-panX, camera.offset.width + value.translation.width))
+                        camera.offset.height = min(panY, max(-panY, camera.offset.height + value.translation.height))
                     }
             )
             .simultaneousGesture(
                 MagnificationGesture()
                     .updating($magnification) { value, state, _ in state = value }
-                    .onEnded { value in camera.zoom = min(1.8, max(0.85, camera.zoom * value)) }
+                    .onEnded { value in camera.zoom = min(1.8, max(minZoom, camera.zoom * value)) }
             )
             .accessibilityElement(children: .ignore)
             .accessibilityIdentifier("cafeFloor")
@@ -71,41 +78,62 @@ struct CafeScene: View {
             .accessibilityHint(store.restyling ? "Tap a piece in your café to restyle it" : store.removing ? "Tap a piece to store it" : store.selectedFurniture == nil ? "Drag to look around, pinch to zoom. Choose Decorate to arrange furniture" : "Tap an empty floor tile to place your furniture")
         }
     }
-    private var staffPositions: [(cat: CatStaff, x: Double, y: Double)] {
+    private func staffPositions(_ layout: CafeLayout) -> [(cat: CatStaff, x: Double, y: Double)] {
         let game = store.game
         let moving = game.phase == .service && !store.paused && store.location.operating
         return game.staff.filter { !$0.resting }.enumerated().map { index, cat in
-            let progress = moving ? (Double(game.tick)*0.7+Double(index*62)).truncatingRemainder(dividingBy:280) : Double(index*70)
-            return (cat, 116 + (progress < 140 ? progress : 280-progress), index%2 == 0 ? 134 : 254)
+            // A longer aisle gives the team further to walk.
+            let span = layout.aisleEnd(row: index%2 == 0 ? 1 : 5) - 116
+            let progress = moving ? (Double(game.tick)*0.7+Double(index*62)).truncatingRemainder(dividingBy:span*2) : Double(index*70).truncatingRemainder(dividingBy:span)
+            return (cat, 116 + (progress < span ? progress : span*2-progress), index%2 == 0 ? 134 : 254)
         }
     }
-    private func interaction(at point: CGPoint) -> CafeInteraction {
-        for entry in staffPositions {
+    private func interaction(at point: CGPoint, layout: CafeLayout) -> CafeInteraction {
+        for entry in staffPositions(layout) {
             if CGRect(x: entry.x-3, y: entry.y-3, width: 32, height: 32).contains(point) { return .team }
         }
         if CGRect(x: 83, y: 88, width: 30, height: 29).contains(point) { return .pantry }
         if CGRect(x: 31, y: 91, width: 82, height: 54).contains(point) { return .menu }
         for piece in store.game.furniture where piece.item.category == .boards {
-            let x = 52 + Double(piece.column)*44
-            let y = piece.row == 0 ? 83.0 : 115 + Double(piece.row)*31
-            if CGRect(x: x-23, y: y-30, width: 46, height: 42).contains(point) { return .menu }
+            let at = layout.anchor(column: piece.column, row: piece.row)
+            if CGRect(x: at.x-23, y: at.y-30, width: 46, height: 42).contains(point) { return .menu }
         }
         return .background
     }
-    private func draw(_ p: PixelPainter, time: TimeInterval) {
+    private func draw(_ p: PixelPainter, layout: CafeLayout, time: TimeInterval) {
         let game = store.game
         let season = store.season
         let weather = store.weather
         let evening = game.phase == .service || game.phase == .review ? max(0,Double(game.tick)/Double(GameState.dayLength)-0.4) : 0
-        p.outdoors(in:CGRect(x:-250,y:-160,width:1000,height:630),season:season,weather:weather,time:time,evening:evening)
-        p.rect(24,38,458,258,"9B9D78")
-        p.rect(20,25,460,263,"67432E")
-        p.rect(25,30,450,252,"E8BD7C")
-        p.wallSurface(game.wall,in:CGRect(x:30,y:35,width:440,height:65))
-        p.rect(30,94,440,6,"A27143"); p.rect(30,98,440,3,"795234")
-        p.floorSurface(game.floor,in:CGRect(x:30,y:100,width:440,height:186))
+        let b = layout.bounds
+        let cells = layout.tiles.map { (tile: $0, rect: layout.cell($0)) }
+        p.outdoors(in:CGRect(x:b.minX-250,y:b.minY-160,width:b.width+500,height:b.height+320),season:season,weather:weather,time:time,evening:evening)
+        // The building follows the room's outline: a soft shadow, a dark frame, then a warm lining.
+        for cell in cells { let r = cell.rect; p.rect(r.minX-6,r.minY+3,r.width+18,r.height+7,"9B9D78") }
+        for cell in cells { let r = cell.rect; p.rect(r.minX-10,r.minY-10,r.width+20,r.height+12,"67432E") }
+        for cell in cells { let r = cell.rect; p.rect(r.minX-5,r.minY-5,r.width+10,r.height+1,"E8BD7C") }
+        let faces = layout.walls.values.map { CGRect(x:CafeLayout.x($0.tile.column),y:$0.top,width:44,height:$0.bottom-$0.top) }
+        if let first = faces.first {
+            var ctx = p.context
+            ctx.clip(to: Path { path in faces.forEach { path.addRect($0) } })
+            PixelPainter(context:ctx).wallSurface(game.wall,in:faces.dropFirst().reduce(first) { $0.union($1) })
+        }
+        for wall in layout.walls.values {
+            let x = CafeLayout.x(wall.tile.column)
+            p.rect(x,wall.bottom-6,44,6,"A27143"); p.rect(x,wall.bottom-2,44,3,"795234")
+        }
+        let floors = layout.tiles.map { CGRect(x:CafeLayout.x($0.column),y:CafeLayout.y($0.row),width:44,height:31) }
+        if let first = floors.first {
+            var ctx = p.context
+            ctx.clip(to: Path { path in floors.forEach { path.addRect($0) } })
+            PixelPainter(context:ctx).floorSurface(game.floor,in:floors.dropFirst().reduce(first) { $0.union($1) })
+        }
         // Deep wooden window frames shelter the café from the changing garden.
-        for x in [83.0, 214.0] {
+        for window in layout.windows {
+            let x = window.x
+            var ctx = p.context
+            ctx.translateBy(x: 0, y: window.dy)
+            let p = PixelPainter(context: ctx)
             p.rect(x-3,41,65,53,"624632")
             p.rect(x-1,43,61,49,"B27C48")
             p.outdoors(in:CGRect(x:x+3,y:46,width:53,height:41),season:season,weather:weather,time:time,evening:evening)
@@ -136,12 +164,16 @@ struct CafeScene: View {
         p.rect(70,100,1,5,"FFFFFF"); p.rect(78,101,2,3,"BEAC84")
         p.rect(92,95,6,1,"EDD3A0"); p.rect(93,98,2,2,"A7794F")
         // The café sign is part of the building; plants remain player-chosen furniture.
-        p.rect(331,31,2,11,"81664B"); p.rect(417,31,2,11,"81664B")
-        p.rect(319,40,113,25,"6B7C5E"); p.rect(322,43,107,19,game.signColor)
-        p.text(String(game.cafeName.prefix(20)),375,52,size:10,color:"FFF1D0")
+        // It hangs on the back wall nearest the door, or the widest stretch of wall left.
+        if let sign = layout.sign {
+            let x = sign.x, dy = sign.dy
+            p.rect(x+12,31+dy,2,11,"81664B"); p.rect(x+98,31+dy,2,11,"81664B")
+            p.rect(x,40+dy,113,25,"6B7C5E"); p.rect(x+3,43+dy,107,19,game.signColor)
+            p.text(String(game.cafeName.prefix(20)),x+56,52+dy,size:10,color:"FFF1D0")
+        }
 
         // Subtle contact shadows anchor only the furniture the player actually placed.
-        for placed in game.furniture where placed.item.category != .rugs && placed.row != 0 {
+        for placed in game.furniture where placed.item.category != .rugs && !layout.isWall(placed.column, placed.row) {
             let xx = 52+Double(placed.column)*44, yy = 115+Double(placed.row)*31
             p.context.fill(Path(CGRect(x:xx-18,y:yy+10,width:38,height:5)),with:.color(Color(hex:"564D43").opacity(0.16)))
         }
@@ -150,12 +182,12 @@ struct CafeScene: View {
             p.furniture(placed.item,look:placed.look,52+Double(placed.column)*44,115+Double(placed.row)*31)
         }
         for placed in game.furniture.filter({ $0.item.category != .rugs }).sorted(by: { $0.row < $1.row }) {
-            let y = placed.row == 0 ? 83.0 : 115+Double(placed.row)*31
-            p.furniture(placed.item,look:placed.look,52+Double(placed.column)*44,y)
+            let at = layout.anchor(column: placed.column, row: placed.row)
+            p.furniture(placed.item,look:placed.look,at.x,at.y)
         }
         // Autonomous team follows a gentle path along the reserved aisles.
         let moving = game.phase == .service && !store.paused && store.location.operating
-        for entry in staffPositions {
+        for entry in staffPositions(layout) {
             p.cat(entry.x,entry.y,color:entry.cat.color,accessory:entry.cat.accessory,step:moving ? Int(time*3) : 0,appearance:entry.cat.appearance)
         }
         if (game.phase == .service && store.location.operating) || (game.phase == .review && game.report.served > 0) {
@@ -175,16 +207,30 @@ struct CafeScene: View {
             } else if game.phase == .preparation { p.waitingBook(x,y) }
         }
         // Entrance mat, front wall edges and welcome steps.
+        // The door keeps its place in the original front wall.
         p.rect(342,259,76,20,"A58B6A"); p.rect(346,262,68,14,"C4AE84"); p.text("come get cozy",380,270,size:6)
-        p.rect(20,282,320,8,"9F7B55"); p.rect(420,282,60,8,"9F7B55")
-        p.rect(20,30,10,258,"A7835E"); p.rect(470,30,10,258,"A7835E")
-        p.rect(24,30,3,249,"C1A179"); p.rect(472,30,3,249,"C1A179")
+        for cell in cells {
+            let c = cell.tile.column, r = cell.tile.row, rect = cell.rect
+            let open = (left: !layout.contains(c-1,r), right: !layout.contains(c+1,r), front: !layout.contains(c,r+1))
+            if open.front {
+                var x0 = rect.minX - (open.left ? 10 : 0), x1 = rect.maxX + (open.right ? 10 : 0)
+                if r == CafeLayout.doorRow {
+                    // Leave the doorway open.
+                    if x0 < CafeLayout.door.lowerBound { p.rect(x0,rect.maxY-4,min(x1,CafeLayout.door.lowerBound)-x0,8,"9F7B55") }
+                    x0 = max(x0, CafeLayout.door.upperBound)
+                }
+                if x1 > x0 { p.rect(x0,rect.maxY-4,x1-x0,8,"9F7B55") }
+            }
+            let top = rect.minY - (layout.isWall(c,r) ? 5 : 0), bottom = rect.maxY + (open.front ? 2 : 0)
+            if open.left { p.rect(rect.minX-10,top,10,bottom-top,"A7835E"); p.rect(rect.minX-6,top,3,bottom-top-(open.front ? 9 : 0),"C1A179") }
+            if open.right { p.rect(rect.maxX,top,10,bottom-top,"A7835E"); p.rect(rect.maxX+2,top,3,bottom-top-(open.front ? 9 : 0),"C1A179") }
+        }
         p.rect(342,282,76,6,"D3B68B"); p.rect(348,288,64,5,"BCA77F")
         // The room is dim by default so light has somewhere to fall. A darkness layer covers the
         // interior, then windows and placed lamps erase stepped pools from it. The glass is cut out
         // so indoor shade never washes over the cool weather outside.
-        var interior = Path(CGRect(x:30,y:35,width:440,height:247))
-        for x in [86.0,217.0] { interior.addRect(CGRect(x:x,y:46,width:53,height:41)) }
+        var interior = layout.interior
+        for window in layout.windows { interior.addRect(CGRect(x:window.x+3,y:46+window.dy,width:53,height:41)) }
         var lightContext = p.context
         lightContext.clip(to:interior,style:FillStyle(eoFill:true))
         let lighting = PixelPainter(context:lightContext)
@@ -198,10 +244,11 @@ struct CafeScene: View {
             layer.fill(interior,with:.color(Color(hex:"150E1A").opacity(shade)))
             layer.blendMode = .destinationOut
             let mask = PixelPainter(context:layer)
-            for x in [112.5,243.5] {
-                mask.lightPool(x,66,width:96,height:66,strength:daylight*0.4,color:"000000")
-                mask.lightShaft(x,top:94,bottom:166,topWidth:58,bottomWidth:96,strength:daylight*0.6,color:"000000")
-                mask.lightShaft(x,top:94,bottom:140,topWidth:44,bottomWidth:66,strength:daylight*0.35,color:"000000")
+            for window in layout.windows {
+                let x = window.x+29.5, dy = window.dy
+                mask.lightPool(x,66+dy,width:96,height:66,strength:daylight*0.4,color:"000000")
+                mask.lightShaft(x,top:94+dy,bottom:166+dy,topWidth:58,bottomWidth:96,strength:daylight*0.6,color:"000000")
+                mask.lightShaft(x,top:94+dy,bottom:140+dy,topWidth:44,bottomWidth:66,strength:daylight*0.35,color:"000000")
             }
             for lamp in lamps {
                 for (w,h,a) in [(176.0,100.0,0.28),(132.0,74.0,0.36),(92.0,52.0,0.44),(54.0,30.0,0.55)] {
@@ -220,17 +267,17 @@ struct CafeScene: View {
             lighting.lightPool(lamp.x,lamp.y-lamp.glow+1,width:18,height:12,strength:0.32,color:"FFE7B0")
         }
         if store.isDecorating {
-            for row in 0..<6 { for col in 0..<10 {
-                if row == 1 || row == 5 { continue }
-                let y = row == 0 ? 68.0 : 102+Double(row)*31
-                p.rect(32+Double(col)*44,y,40,1,"FAEBC6")
-                p.rect(32+Double(col)*44,y,1,27,"FAEBC6")
-            } }
+            for tile in layout.tiles where !game.isWalkway(tile.row) {
+                let y = layout.walls[tile].map { $0.bottom-32 } ?? 102+Double(tile.row)*31
+                p.rect(32+Double(tile.column)*44,y,40,1,"FAEBC6")
+                p.rect(32+Double(tile.column)*44,y,1,27,"FAEBC6")
+            }
         }
         // The piece being restyled wears a soft dashed outline so the player can see which one changes.
         if let target = game.furniture.first(where: { $0.id == store.restyleTarget }) {
-            let x = 30+Double(target.column)*44, y = target.row == 0 ? 44.0 : 100+Double(target.row)*31
-            let h: Double = target.row == 0 ? 50 : 31
+            let wall = layout.walls[.init(column: target.column, row: target.row)]
+            let x = 30+Double(target.column)*44, y = wall.map { $0.bottom-56 } ?? 100+Double(target.row)*31
+            let h: Double = wall == nil ? 31 : 50
             for i in stride(from: 0.0, to: 44, by: 4) { p.rect(x+i,y,2,1.5,"FFF4D6"); p.rect(x+i,y+h-1.5,2,1.5,"FFF4D6") }
             for i in stride(from: 0.0, to: h, by: 4) { p.rect(x,y+i,1.5,2,"FFF4D6"); p.rect(x+42.5,y+i,1.5,2,"FFF4D6") }
         }
