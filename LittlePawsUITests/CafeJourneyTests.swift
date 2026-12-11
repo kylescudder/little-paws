@@ -1,9 +1,9 @@
 import XCTest
 
 @MainActor final class CafeJourneyTests: XCTestCase {
-    private func launchFresh() -> XCUIApplication {
+    private func launchFresh(arguments: [String] = []) -> XCUIApplication {
         let app=XCUIApplication()
-        app.launchArguments=["-ui-testing","-reset-ui-test-save"]
+        app.launchArguments=["-ui-testing","-reset-ui-test-save"] + arguments
         app.launch()
         return app
     }
@@ -84,13 +84,13 @@ import XCTest
         screenshot("second-morning")
     }
     func testStockOrderAndStaffHiring() {
-        let app=launchFresh()
+        let app=launchFresh(arguments:["-staff-unlock-fixture"])
         app.buttons["tabPantry"].tap()
         app.buttons["+5 · 15"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["19 left"].exists)
         screenshot("pantry-after-delivery")
         app.buttons["tabCats"].tap()
-        let welcome=app.buttons["Welcome"].firstMatch
+        let welcome=app.buttons["welcome-eddie"]
         for _ in 0..<8 {
             if welcome.isHittable { break }
             app.scrollViews.firstMatch.swipeUp()
@@ -100,6 +100,45 @@ import XCTest
         screenshot("new-cat-welcomed")
         app.buttons["tabCats"].tap()
         XCTAssertTrue(app.staticTexts["3 helping paws"].exists)
+    }
+    func testPhotoCatRosterAndOrderedLocksPersist() {
+        let app=launchFresh()
+        app.buttons["tabCats"].tap()
+        for id in ["ollie","freddie","eddie","echo","snips","duffy","charlie","sal"] {
+            let card=app.otherElements["roster-\(id)"]
+            XCTAssertTrue(card.exists)
+            XCTAssertTrue(app.scrollViews.firstMatch.frame.contains(card.frame), "\(id)'s full portrait and name should fit in the welcome book")
+        }
+        screenshot("all-eight-photo-inspired-cats")
+        let eddie=app.buttons["welcome-eddie"]
+        for _ in 0..<12 {
+            if eddie.isHittable { break }
+            app.scrollViews.firstMatch.swipeUp()
+        }
+        XCTAssertTrue(eddie.exists)
+        XCTAssertFalse(eddie.isEnabled)
+        XCTAssertFalse(app.buttons["welcome-echo"].isEnabled)
+        screenshot("eddie-and-echo-locked-in-order")
+        app.terminate()
+        app.launchArguments=["-ui-testing","-staff-unlock-fixture"]
+        app.launch()
+        app.buttons["tabCats"].tap()
+        for _ in 0..<12 {
+            if eddie.isHittable { break }
+            app.scrollViews.firstMatch.swipeUp()
+        }
+        XCTAssertTrue(eddie.isEnabled)
+        XCTAssertFalse(app.buttons["welcome-echo"].isEnabled)
+        eddie.tap()
+        screenshot("eddie-welcomed-echo-next")
+        XCTAssertFalse(app.buttons["welcome-eddie"].exists)
+        app.terminate()
+        app.launchArguments=["-ui-testing"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["3 helping paws"].waitForExistence(timeout:10))
+        app.buttons["tabCats"].tap()
+        XCTAssertTrue(app.otherElements["roster-eddie"].label.hasSuffix(", welcomed"))
+        screenshot("welcomed-cats-restored")
     }
 }
 
@@ -144,7 +183,7 @@ import XCTest
         app.buttons["expand-bookshop"].tap()
         reveal(app.buttons["expand-garden"],in:app)
         app.buttons["expand-garden"].tap()
-        promote("miso",in:app)
+        promote("ollie",in:app)
         capture("home-cat-promoted")
         app.buttons["tabPlaces"].tap()
         reveal(app.buttons["visit-bookshop"],in:app,upwards:false)
@@ -153,7 +192,7 @@ import XCTest
         XCTAssertTrue(app.staticTexts["The Reading Nook"].exists)
         capture("reading-nook-cafe")
         app.buttons["tabPlaces"].tap()
-        promote("pepper",in:app)
+        promote("eddie",in:app)
         app.buttons["tabPlaces"].tap()
         reveal(app.buttons["visit-garden"],in:app,upwards:false)
         app.buttons["visit-garden"].tap()
@@ -161,7 +200,7 @@ import XCTest
         XCTAssertTrue(app.staticTexts["Clover Garden"].exists)
         capture("garden-tearoom")
         app.buttons["tabPlaces"].tap()
-        promote("pudding",in:app)
+        promote("snips",in:app)
         reveal(app.buttons["managerChecklist"],in:app)
         app.buttons["managerChecklist"].tap()
         capture("manager-policies-and-checklist")
@@ -241,7 +280,7 @@ import XCTest
             dx: (original.width-500*scale)/2 + 130*scale,
             dy: (original.height-310*scale)/2 + 148*scale
         )).tap()
-        XCTAssertTrue(app.staticTexts["Miso"].exists)
+        XCTAssertTrue(app.staticTexts["Ollie"].exists)
         capture("cat-opens-floating-team")
         app.buttons["Close panel"].tap()
         scene.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(

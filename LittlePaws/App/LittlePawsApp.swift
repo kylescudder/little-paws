@@ -13,6 +13,10 @@ import SwiftUI
                 store.game.reputation = 80
                 store.save()
             }
+            if ProcessInfo.processInfo.arguments.contains("-staff-unlock-fixture") {
+                store.game.reputation = 12
+                store.save()
+            }
             _store = State(initialValue: store)
         } else { _store = State(initialValue: GameStore()) }
         #else

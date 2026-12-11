@@ -148,7 +148,7 @@ struct CafeScene: View {
         // Autonomous team follows a gentle path along the reserved aisles.
         let moving = game.phase == .service && !store.paused && store.location.operating
         for entry in staffPositions {
-            p.cat(entry.x,entry.y,color:entry.cat.color,accessory:entry.cat.accessory,step:moving ? Int(time*3) : 0)
+            p.cat(entry.x,entry.y,color:entry.cat.color,accessory:entry.cat.accessory,step:moving ? Int(time*3) : 0,appearance:entry.cat.appearance)
         }
         if (game.phase == .service && store.location.operating) || (game.phase == .review && game.report.served > 0) {
             let customerColors = ["A3A0A1","D8B988","9F8773","E0D2B7"]

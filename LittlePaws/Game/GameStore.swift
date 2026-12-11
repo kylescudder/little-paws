@@ -37,6 +37,7 @@ import OSLog
             saveWarning = "Your saved café could not be read. It has been kept on disk. Changes will not overwrite it."
             logger.error("Save load failed: \(error.localizedDescription)")
         }
+        neighborhood.migrateLegacyStaff()
         paused = neighborhood.phase == .service
     }
     func save() {

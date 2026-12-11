@@ -40,6 +40,23 @@ struct StaffPanel: View {
     @Bindable var store: GameStore
     var body: some View {
         VStack(alignment:.leading,spacing:12) {
+            Text("The welcome book").font(.system(size:18,weight:.bold,design:.serif))
+            LazyVGrid(columns:Array(repeating:GridItem(.flexible(),spacing:6),count:4),spacing:8) {
+                ForEach(Array(CatStaff.candidates.enumerated()),id:\.element.id) { index, cat in
+                    let welcomed = store.neighborhood.welcomedCatIDs.contains(cat.id)
+                    let ready = store.neighborhood.recruitmentMessage(for:cat) == nil
+                    VStack(spacing:3) {
+                        CatPortrait(cat:cat).frame(width:40,height:40)
+                        Text("\(index+1) · \(cat.name)").font(.system(size:10,weight:.bold,design:.rounded))
+                        Image(systemName:welcomed ? "heart.fill" : ready ? "pawprint.fill" : "lock.fill")
+                            .font(.system(size:8)).foregroundStyle(Color.moss)
+                    }.frame(maxWidth:.infinity).padding(.vertical,4).background(Color(hex:"E8DDBB"))
+                        .accessibilityElement(children:.ignore)
+                        .accessibilityLabel("\(index+1). \(cat.name), \(cat.appearance?.description ?? "a little cat"), \(welcomed ? "welcomed" : ready ? "ready to welcome" : "not yet welcomed")")
+                        .accessibilityIdentifier("roster-\(cat.id)")
+                }
+            }
+            Text("Your team").font(.system(size:18,weight:.bold,design:.serif))
             Text("Fair pay, favourite jobs, and plenty of rest. Daily payroll: \(store.game.payroll) coins, including paid rest days.").font(.system(size:11,design:.rounded))
             ForEach(store.game.staff.indices,id:\.self) { index in
                 let cat = store.game.staff[index]
@@ -78,12 +95,31 @@ struct StaffPanel: View {
                 Divider()
             }
             Text("New friends").font(.system(size:18,weight:.bold,design:.serif))
+            Text("Friends arrive in order as your neighbourhood grows. \(store.neighborhood.goodwill) goodwill so far.")
+                .font(.system(size:11,design:.rounded)).foregroundStyle(Color.moss)
+            if store.game.staff.count >= 6 {
+                Text("This café's team is full. Move a friend through Places or welcome the next cat at another café.")
+                    .font(.system(size:11,design:.rounded)).foregroundStyle(Color.moss)
+            }
+            if store.neighborhood.unassignedCats.isEmpty {
+                Text("Everyone is here. Eight friends, one big family.").font(.system(size:12,design:.rounded))
+            }
             ForEach(store.neighborhood.unassignedCats) { cat in
+                let lockedReason = store.neighborhood.recruitmentMessage(for: cat)
                 HStack {
-                    CatPortrait(cat:cat).frame(width:36,height:38)
-                    VStack(alignment:.leading) { Text(cat.name).bold(); Text("\(cat.favorite) · \(cat.wage)/day").font(.system(size:10,design:.rounded)) }
+                    CatPortrait(cat:cat).frame(width:48,height:48)
+                    VStack(alignment:.leading,spacing:4) {
+                        Text(cat.name).bold()
+                        Text("\(cat.favorite) · \(cat.wage)/day").font(.system(size:10,design:.rounded))
+                        Text(lockedReason ?? "Ready to join your little family")
+                            .font(.system(size:10,design:.rounded)).foregroundStyle(Color.moss)
+                            .fixedSize(horizontal:false,vertical:true)
+                    }
                     Spacer()
-                    Button("Welcome") { store.hire(cat.id) }.buttonStyle(CozyButtonStyle()).disabled(store.game.phase != .preparation)
+                    Button(lockedReason == nil ? "Welcome" : "Locked") { store.hire(cat.id) }
+                        .buttonStyle(CozyButtonStyle()).accessibilityIdentifier("welcome-\(cat.id)")
+                        .accessibilityLabel("\(lockedReason == nil ? "Welcome" : "Locked") \(cat.name)")
+                        .disabled(store.game.phase != .preparation || lockedReason != nil || store.game.staff.count >= 6)
                 }
             }
         }.onDisappear { store.save() }

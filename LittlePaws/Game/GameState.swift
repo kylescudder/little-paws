@@ -1,35 +1,6 @@
 import Foundation
 
 enum DayPhase: String, Codable, Sendable { case preparation, service, review }
-struct CatStaff: Identifiable, Codable, Sendable {
-    var id: String
-    var name: String
-    var personality: String
-    var color: String
-    var favorite: String
-    var role: String
-    var skill: Int = 1
-    var morale: Int = 90
-    var energy: Int = 100
-    var payBand: Int = 0
-    var resting: Bool = false
-    var accessory: String = "Bandana"
-    var wage: Int { 12 + payBand * 5 + skill * 2 }
-    static let candidates: [CatStaff] = [
-        .init(id: "miso", name: "Miso", personality: "Gentle • collects teaspoons", color: "D39D63", favorite: "Barista", role: "Barista"),
-        .init(id: "mochi", name: "Mochi", personality: "Dreamy • expert biscuit tester", color: "D4C9B4", favorite: "Baker", role: "Baker"),
-        .init(id: "pepper", name: "Pepper", personality: "Chatty • remembers every regular", color: "77747A", favorite: "Host", role: "Host"),
-        .init(id: "clover", name: "Clover", personality: "Thoughtful • grows tiny gardens", color: "A3836C", favorite: "Barista", role: "Barista"),
-        .init(id: "pudding", name: "Pudding", personality: "Sunny • naps in flour sacks", color: "C0A174", favorite: "Baker", role: "Baker"),
-        .init(id: "fig", name: "Fig", personality: "Quiet • writes little poems", color: "9D9DA8", favorite: "Host", role: "Host"),
-        .init(id: "biscuit", name: "Biscuit", personality: "Bright • knits tiny scarves", color: "B99C78", favorite: "Baker", role: "Baker"),
-        .init(id: "maple", name: "Maple", personality: "Patient • knows every bird", color: "B47F5B", favorite: "Host", role: "Host"),
-        .init(id: "juniper", name: "Juniper", personality: "Curious • presses wildflowers", color: "939786", favorite: "Barista", role: "Barista"),
-        .init(id: "sesame", name: "Sesame", personality: "Shy • makes beautiful latte art", color: "7F7972", favorite: "Barista", role: "Barista"),
-        .init(id: "olive", name: "Olive", personality: "Kind • leaves little notes", color: "B4ADA0", favorite: "Baker", role: "Baker"),
-        .init(id: "toast", name: "Toast", personality: "Cheerful • brings everyone flowers", color: "D1AF7D", favorite: "Host", role: "Host")
-    ]
-}
 struct StockBatch: Identifiable, Codable, Sendable {
     var id = UUID().uuidString
     var ingredient: String
@@ -107,7 +78,7 @@ struct GameState: Codable, Sendable {
     var owned: [String: Int] = [:]
     var report = DayReport(day: 1)
     var history: [DayReport] = []
-    var journal = ["A little café. A fresh beginning. Miso and Mochi are ready to help."]
+    var journal = ["A little café. A fresh beginning. Ollie and Freddie are ready to help."]
     var event: GameEvent?
     var level: Int { min(5, 1 + reputation / 12) }
     var seats: Int { max(2, furniture.reduce(0) { $0 + Furniture.find($1.furnitureID).seats }) }
@@ -144,7 +115,7 @@ struct GameState: Codable, Sendable {
             }
             if tick % 8 == 0 { serve() }
             if tick == 100 {
-                event = .init(title: "A little kindness", body: "Mochi spots a neighbour sheltering from the rain. There is room for one more cup.", action: "Offer a warm welcome")
+                event = .init(title: "A little kindness", body: "A friend spots a neighbour sheltering from the rain. There is room for one more cup.", action: "Offer a warm welcome")
             }
             if tick == 130 { resolveEvent() }
             if tick >= Self.dayLength { close() }
@@ -246,9 +217,10 @@ struct GameState: Codable, Sendable {
         note("Ordered \(quantity) \(ingredient.name.lowercased()) from \(artisan ? "Moss & Meadow, arriving tomorrow" : "Acorn Co-op, delivered today").")
         return nil
     }
-    mutating func hire(_ id: String) -> String? {
+    mutating func hire(_ id: String, welcomedIDs: Set<String>? = nil, goodwill: Int? = nil) -> String? {
         guard phase == .preparation else { return "Welcome new staff before opening." }
         guard !staff.contains(where: { $0.id == id }), let cat = CatStaff.candidates.first(where: { $0.id == id }) else { return "This cat is already part of the team." }
+        if let reason = cat.recruitmentMessage(welcomedIDs: welcomedIDs ?? Set(staff.map(\.id)), goodwill: goodwill ?? reputation) { return reason }
         guard staff.count < 6 else { return "Your little team is full." }
         staff.append(cat)
         note("\(cat.name) joined the café. Make yourself at home!")
