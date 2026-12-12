@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The decorating catalogue: furniture with styles and colours, then floors and walls.
 struct DecorPanel: View {
-    enum Section: String, CaseIterable { case furniture = "Furniture", floor = "Floor", walls = "Walls" }
+    enum Section: String, CaseIterable { case furniture = "Furniture", floor = "Floor", walls = "Walls", room = "Room" }
     @Bindable var store: GameStore
     /// Opening a piece or switching sections starts from the top of the panel.
     var scrollToTop: () -> Void = {}
@@ -10,6 +10,7 @@ struct DecorPanel: View {
     @State private var category: DecorCategory = .lamps
     @State private var collectionOnly = false
     @State private var piece: String?
+    @State private var expandPlot: RoomPlot?
     private var preparing: Bool { store.game.phase == .preparation }
 
     var body: some View {
@@ -26,6 +27,7 @@ struct DecorPanel: View {
                 if let piece { detail(Furniture.find(piece)) } else { catalogue }
             case .floor: surfaces(.floor)
             case .walls: surfaces(.wall)
+            case .room: room
             }
         }
         .onChange(of: piece) { _, _ in scrollToTop() }
@@ -113,6 +115,51 @@ struct DecorPanel: View {
             Text("You can change the style and colour of any piece in your café later with Restyle a piece.")
                 .font(.system(size: 9, design: .rounded)).foregroundStyle(Color.moss)
         }
+    }
+
+    /// Building work from a top-down plan: pick any 2×2 square touching the café, see where it
+    /// goes, then pay. Each square costs more than the last.
+    private var room: some View {
+        let game = store.game
+        return VStack(alignment: .leading, spacing: 10) {
+            Text("Room to grow").font(.system(size: 18, weight: .bold, design: .serif))
+            Text("\(game.expansionCount) new \(game.expansionCount == 1 ? "square" : "squares") · \(game.seats) seats")
+                .font(.system(size: 11, weight: .semibold, design: .rounded)).accessibilityIdentifier("roomSize")
+            Text("Tap any square touching the café to see where it could grow.")
+                .font(.system(size: 10, design: .rounded))
+            RoomPlan(game: game, selected: expandPlot) { expandPlot = $0 }
+            if let cost = game.nextExpansionCost {
+                if let plot = expandPlot, game.buyablePlots.contains(plot) {
+                    PaperBox {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("A new square \(CafeRoom.describe(plot))").font(.system(size: 14, weight: .bold, design: .serif))
+                                .accessibilityIdentifier("expandPreview")
+                            Text(plot.y < 0
+                                 ? "Adds 2 × 2 tiles. The back wall moves back with it, and any wall pieces there move too."
+                                 : "Adds 2 × 2 tiles of floor. Your furniture stays where it is.")
+                                .font(.system(size: 11, design: .rounded))
+                            HStack {
+                                Text("\(cost) coins").font(.system(size: 13, weight: .bold, design: .rounded))
+                                Spacer()
+                                Button("Expand") {
+                                    store.perform { $0.expand(plot) }
+                                    if store.game.plots.contains(plot) { expandPlot = nil }
+                                }
+                                .buttonStyle(CozyButtonStyle(accent: true))
+                                .accessibilityLabel("Buy this square")
+                                .accessibilityIdentifier("expandRoom")
+                            }
+                        }.frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                } else {
+                    Text("Next square: \(cost) coins").font(.system(size: 12, weight: .bold, design: .rounded))
+                }
+            } else {
+                Text("This café is as big as the street allows. Fill every corner.").font(.system(size: 11, design: .rounded))
+            }
+            Text("Every new square costs \(CafeRoom.baseCost.formatted()) coins more than the last: " + (1...4).map { CafeRoom.cost(number: $0).formatted() }.joined(separator: ", ") + "… The kitchen keeps its back wall and the path to the door stays clear.")
+                .font(.system(size: 10, design: .rounded)).foregroundStyle(Color.moss)
+        }.disabled(!preparing)
     }
 
     private func surfaces(_ kind: SurfaceSwatch.Kind) -> some View {

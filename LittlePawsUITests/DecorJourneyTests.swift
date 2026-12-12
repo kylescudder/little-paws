@@ -100,4 +100,59 @@ import XCTest
         XCTAssertEqual(restored.value as? String,"Selected")
         capture("decor-restored-after-relaunch")
     }
+    private func roomSize(_ app: XCUIApplication, _ squares: String) -> XCUIElement {
+        app.descendants(matching:.any).matching(NSPredicate(format:"identifier == 'roomSize' AND label BEGINSWITH %@",squares)).firstMatch
+    }
+    private func buy(_ app: XCUIApplication, square: String, price: String, preview: String) {
+        let plot=app.buttons[square]
+        XCTAssertTrue(plot.waitForExistence(timeout:5), square)
+        plot.tap()
+        XCTAssertEqual(plot.value as? String, "Selected")
+        XCTAssertTrue(app.staticTexts[preview].waitForExistence(timeout:5), preview)
+        XCTAssertTrue(app.staticTexts[price].exists, price)
+        app.buttons["expandRoom"].tap()
+    }
+    func testBuySquaresAnywhereAroundTheCafeFromThePlan() {
+        let app=XCUIApplication()
+        app.launchArguments=["-ui-testing","-reset-ui-test-save","-expansion-fixture","-season-autumn","-weather-clear"]
+        app.launch()
+        XCTAssertTrue(app.otherElements["cafeFloor"].waitForExistence(timeout:10))
+        app.buttons["tabDecorate"].tap()
+        app.buttons["Room"].tap()
+        XCTAssertTrue(roomSize(app, "0 new squares").waitForExistence(timeout:5))
+        XCTAssertTrue(app.descendants(matching:.any)["roomPlan"].exists)
+        XCTAssertTrue(app.staticTexts["Next square: 500 coins"].exists)
+        // Only squares touching the café are offered, and never the kitchen's wall or the door's path.
+        XCTAssertFalse(app.buttons["plot6_0"].exists)
+        XCTAssertFalse(app.buttons["plot0_-1"].exists)
+        XCTAssertFalse(app.buttons["plot3_3"].exists)
+
+        buy(app, square: "plot5_0", price: "500 coins", preview: "A new square on the right")
+        XCTAssertTrue(roomSize(app, "1 new square").waitForExistence(timeout:5))
+        capture("room-plan-one-square")
+        XCTAssertTrue(app.buttons["plot6_0"].waitForExistence(timeout:5), "The next square along is now in reach")
+        // Each square costs one more share than the last, wherever it goes.
+        buy(app, square: "plot-1_2", price: "1,000 coins", preview: "A new square on the left")
+        XCTAssertTrue(roomSize(app, "2 new squares").waitForExistence(timeout:5))
+        buy(app, square: "plot2_-1", price: "1,500 coins", preview: "A new square at the back")
+        XCTAssertTrue(roomSize(app, "3 new squares").waitForExistence(timeout:5))
+        capture("room-plan-three-squares")
+        app.buttons["plot1_3"].tap()
+        XCTAssertTrue(app.staticTexts["2,000 coins"].waitForExistence(timeout:5))
+        app.buttons["expandRoom"].tap()
+        XCTAssertTrue(app.descendants(matching:.any).matching(NSPredicate(format:"label == %@","Save 2,000 coins to expand the café.")).firstMatch.waitForExistence(timeout:5))
+        app.buttons["OK"].tap()
+        app.buttons["tabDecorate"].tap()
+        capture("cafe-with-three-new-squares")
+        app.otherElements["cafeFloor"].pinch(withScale:0.5, velocity:-1)
+        capture("cafe-with-three-new-squares-pinched-out")
+
+        app.terminate()
+        app.launchArguments=["-ui-testing","-season-autumn","-weather-clear"]
+        app.launch()
+        XCTAssertTrue(app.otherElements["cafeFloor"].waitForExistence(timeout:10))
+        app.buttons["tabDecorate"].tap()
+        app.buttons["Room"].tap()
+        XCTAssertTrue(roomSize(app, "3 new squares").waitForExistence(timeout:5))
+    }
 }
