@@ -241,6 +241,46 @@ final class SimulationTests: XCTestCase {
 }
 
 @MainActor final class PersistenceTests: XCTestCase {
+    func testContinuingOlderFirstDaySavesLeavesTutorialOff() throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: url) }
+        for save in try [JSONEncoder().encode(GameState()), JSONEncoder().encode(Neighborhood())] {
+            try save.write(to: url)
+            let store = GameStore(saveURL: url)
+            XCTAssertTrue(store.hasStarted)
+            store.enterCafe()
+            XCTAssertNil(store.neighborhood.firstDayGuide)
+        }
+    }
+
+    func testGuideSurvivesFailedOpeningAndEndsAfterReview() throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let store = GameStore(saveURL: url)
+        store.enterCafe()
+        for panel in [GamePanel.menu, .pantry, .team, .decorate] { store.visitedPanel(panel) }
+        for index in store.game.staff.indices { store.game.staff[index].resting = true }
+        store.open()
+        XCTAssertEqual(store.game.phase, .preparation)
+        XCTAssertNotNil(store.message)
+        let restored = GameStore(saveURL: url)
+        let guide = try XCTUnwrap(restored.neighborhood.firstDayGuide)
+        XCTAssertEqual(guide.preparationTip(game: restored.game, panel: nil).target, .panel(.team))
+        restored.game.staff[0].resting = false
+        for index in restored.game.menu.indices { restored.game.menu[index].enabled = false }
+        XCTAssertEqual(guide.preparationTip(game: restored.game, panel: nil).target, .panel(.menu))
+        restored.game.menu[0].enabled = true
+        XCTAssertEqual(guide.preparationTip(game: restored.game, panel: nil).target, .open)
+        restored.open()
+        restored.speed = 4
+        for _ in 0..<75 { restored.tick() }
+        let evening = GameStore(saveURL: url)
+        XCTAssertEqual(evening.game.phase, .review)
+        XCTAssertNotNil(evening.neighborhood.firstDayGuide)
+        evening.nextDay()
+        XCTAssertNil(GameStore(saveURL: url).neighborhood.firstDayGuide)
+    }
+
     func testStoreSavesAndResumesServicePaused() throws {
         let url=FileManager.default.temporaryDirectory.appending(path:UUID().uuidString+".json")
         defer { try? FileManager.default.removeItem(at:url) }

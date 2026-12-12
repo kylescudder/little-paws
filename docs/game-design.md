@@ -42,6 +42,10 @@ Furniture is placed one piece per grid cell; store and place to move it. Art and
 
 The main menu offers Start on the first visit and Continue with the active café and day on later visits. How to play is available before starting. The menu button beside the café name and the Main menu button on the evening report save progress and return to the title screen. Continuing a service leaves it paused until the player resumes it.
 
+On a new game, Ollie guides the player through their first day. A small card explains the current panel and highlights the next control. Menu, Pantry, Cats and Decorate count in any order, including when opened from the room. Players can open straight away without making purchases or changing the starting setup. During service Ollie shows how to pause, resume and change speed. A final note on the evening report explains the balance and suggests checking supplies tomorrow.
+
+Progress belongs to the neighbourhood and resumes with Continue. Skip dismisses the tutorial for that save. Starting the second day ends it automatically. Existing saves keep their current experience, and How to play remains available on the main menu and in Your café.
+
 Credits pairs each of the eight cats’ real photos with their name and pixel portrait in welcome-book order. All photos are bundled with the game and available from the first launch, regardless of which cats have joined the café. Tap a photo to enlarge it and use the arrows to browse the album.
 
 The café fills the display behind compact parchment HUD plaques and a floating tool dock. Management panels overlay the room without resizing it. The counter and menu boards open the menu; cats open the team panel; supply jars open the pantry. Background taps dismiss panels. The room can be panned and pinched, with a reset-view control. Selecting or storing furniture tucks the catalogue away and brings up a compact placement toolbar so the player can work directly on the floor. Camera position is temporary UI state, independent of saved café progress.

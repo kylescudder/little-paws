@@ -1,6 +1,49 @@
 import XCTest
 
 @MainActor final class MainMenuTests: XCTestCase {
+    func testFirstMorningFollowsPanelsInAnyOrderAndRemembersProgress() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui-testing", "-reset-ui-test-save"]
+        app.launchIntoCafe()
+        let hint = app.staticTexts["tutorialAction"]
+        guard hint.waitForExistence(timeout: 5) else { return XCTFail("Missing tutorial action") }
+        XCTAssertEqual(hint.label, "Tap Menu")
+        app.buttons["tabCats"].tap()
+        XCTAssertTrue(app.staticTexts["Meet your team"].exists)
+        XCTAssertEqual(hint.label, "Tap Menu")
+        app.buttons["tabMenu"].tap()
+        XCTAssertEqual(hint.label, "Tap Pantry")
+        capture("menu-to-pantry")
+        app.terminate()
+        app.launchArguments = ["-ui-testing"]
+        app.launchIntoCafe()
+        XCTAssertEqual(hint.label, "Tap Pantry")
+        app.buttons["tabPantry"].tap()
+        XCTAssertEqual(hint.label, "Tap Decorate")
+        capture("pantry-after-continue")
+        app.buttons["tabDecorate"].tap()
+        XCTAssertEqual(hint.label, "Tap Open café")
+        XCTAssertTrue(app.staticTexts["900"].exists)
+        capture("ready-to-open")
+    }
+
+    func testNewCafeCanSkipTheGuidePermanently() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui-testing", "-reset-ui-test-save"]
+        app.launchIntoCafe()
+        let skip = app.buttons["Skip tutorial"]
+        guard skip.waitForExistence(timeout: 5) else { return XCTFail("Missing first-day guide") }
+        capture("first-morning")
+        skip.tap()
+        XCTAssertFalse(skip.exists)
+        app.terminate()
+        app.launchArguments = ["-ui-testing"]
+        app.launchIntoCafe()
+        XCTAssertTrue(app.buttons["openCafe"].waitForExistence(timeout: 5))
+        XCTAssertFalse(skip.exists)
+        capture("tutorial-skipped")
+    }
+
     func testCreditsShowAllEightCatsAndTheirPhotos() {
         let app = XCUIApplication()
         app.launchArguments = ["-ui-testing", "-reset-ui-test-save"]
