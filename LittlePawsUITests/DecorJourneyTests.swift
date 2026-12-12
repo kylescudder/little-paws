@@ -24,7 +24,7 @@ import XCTest
     func testChooseStylesRestylePiecesAndRepaintTheRoom() {
         let app=XCUIApplication()
         app.launchArguments=["-ui-testing","-reset-ui-test-save","-season-autumn","-weather-clear"]
-        app.launch()
+        app.launchIntoCafe()
         XCTAssertTrue(app.otherElements["cafeFloor"].waitForExistence(timeout:10))
 
         // Choose a wingback armchair in emerald before buying it.
@@ -81,7 +81,7 @@ import XCTest
         // Everything survives a relaunch.
         app.terminate()
         app.launchArguments=["-ui-testing","-season-autumn","-weather-clear"]
-        app.launch()
+        app.launchIntoCafe()
         XCTAssertTrue(app.otherElements["cafeFloor"].waitForExistence(timeout:10))
         XCTAssertTrue(app.otherElements["cafeFloor"].label.contains("9 decorations"))
         app.buttons["tabDecorate"].tap()
@@ -115,7 +115,7 @@ import XCTest
     func testBuySquaresAnywhereAroundTheCafeFromThePlan() {
         let app=XCUIApplication()
         app.launchArguments=["-ui-testing","-reset-ui-test-save","-expansion-fixture","-season-autumn","-weather-clear"]
-        app.launch()
+        app.launchIntoCafe()
         XCTAssertTrue(app.otherElements["cafeFloor"].waitForExistence(timeout:10))
         app.buttons["tabDecorate"].tap()
         app.buttons["Room"].tap()
@@ -149,7 +149,7 @@ import XCTest
 
         app.terminate()
         app.launchArguments=["-ui-testing","-season-autumn","-weather-clear"]
-        app.launch()
+        app.launchIntoCafe()
         XCTAssertTrue(app.otherElements["cafeFloor"].waitForExistence(timeout:10))
         app.buttons["tabDecorate"].tap()
         app.buttons["Room"].tap()

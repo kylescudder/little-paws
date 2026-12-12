@@ -211,8 +211,21 @@ struct CafeSettingsPanel: View {
             Text("Your café waits for you").font(.system(size:17,weight:.bold,design:.serif))
             Text("Everything saves automatically on this device. Time stops when you leave. No accounts, adverts, or paid currency.").font(.system(size:12,design:.rounded)).lineSpacing(3)
             Text("How to play").font(.system(size:17,weight:.bold,design:.serif))
-            Text("1. Choose treats in Menu.\n2. Order ingredients in Pantry.\n3. Give your cats a job and time to rest.\n4. Decorate, then open your door.\n5. Pause whenever you like. Review the day and start fresh.").font(.system(size:11,design:.rounded)).lineSpacing(5)
+            CafeGuide().font(.system(size:11,design:.rounded)).lineSpacing(5)
             Text("Little Paws\nThree cafés to make your own. Find new places, promote cat managers, and set their policies in Places.").font(.system(size:10,design:.rounded)).foregroundStyle(Color.moss)
         }.onDisappear { store.save() }
+    }
+}
+
+struct CafeGuide: View {
+    var body: some View {
+        Text("""
+        1. Choose treats in Menu.
+        2. Order ingredients in Pantry.
+        3. Give your cats a job and time to rest.
+        4. Decorate, then tap Open café.
+        5. Your cats serve the guests. Pause at any time.
+        6. Review the day and start fresh.
+        """)
     }
 }

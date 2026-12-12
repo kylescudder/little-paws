@@ -4,7 +4,7 @@ import XCTest
     private func launchFresh(arguments: [String] = []) -> XCUIApplication {
         let app=XCUIApplication()
         app.launchArguments=["-ui-testing","-reset-ui-test-save"] + arguments
-        app.launch()
+        app.launchIntoCafe()
         return app
     }
     private func screenshot(_ name:String) {
@@ -54,6 +54,8 @@ import XCTest
         app.terminate()
         app.launchArguments=["-ui-testing"]
         app.launch()
+        XCTAssertEqual(app.buttons["enterCafe"].value as? String, "Day 1 · Paw & Pour")
+        app.buttons["enterCafe"].tap()
         XCTAssertTrue(app.staticTexts["Paw & Pour"].waitForExistence(timeout:10))
         app.buttons["tabDecorate"].tap()
         XCTAssertTrue(app.otherElements.matching(NSPredicate(format:"label CONTAINS '9 decorations'")).firstMatch.exists)
@@ -123,7 +125,7 @@ import XCTest
         screenshot("eddie-and-echo-locked-in-order")
         app.terminate()
         app.launchArguments=["-ui-testing","-staff-unlock-fixture"]
-        app.launch()
+        app.launchIntoCafe()
         app.buttons["tabCats"].tap()
         for _ in 0..<12 {
             if eddie.isHittable { break }
@@ -136,7 +138,7 @@ import XCTest
         XCTAssertFalse(app.buttons["welcome-eddie"].exists)
         app.terminate()
         app.launchArguments=["-ui-testing"]
-        app.launch()
+        app.launchIntoCafe()
         XCTAssertTrue(app.staticTexts["3 helping paws"].waitForExistence(timeout:10))
         app.buttons["tabCats"].tap()
         XCTAssertTrue(app.otherElements["roster-eddie"].label.hasSuffix(", welcomed"))
@@ -166,7 +168,7 @@ import XCTest
     func testExpansionShowsHelpfulLockedState() {
         let app = XCUIApplication()
         app.launchArguments = ["-ui-testing","-reset-ui-test-save"]
-        app.launch()
+        app.launchIntoCafe()
         app.buttons["tabPlaces"].tap()
         let expand = app.buttons["expand-bookshop"]
         reveal(expand,in:app)
@@ -179,7 +181,7 @@ import XCTest
     func testWholeNeighborhoodManagersServiceAndRelaunch() {
         let app = XCUIApplication()
         app.launchArguments = ["-ui-testing","-reset-ui-test-save","-expansion-fixture"]
-        app.launch()
+        app.launchIntoCafe()
         app.buttons["tabPlaces"].tap()
         reveal(app.buttons["expand-bookshop"],in:app)
         app.buttons["expand-bookshop"].tap()
@@ -218,7 +220,7 @@ import XCTest
         app.buttons["Pause service"].tap()
         app.terminate()
         app.launchArguments = ["-ui-testing"]
-        app.launch()
+        app.launchIntoCafe()
         XCTAssertTrue(app.buttons["Resume service"].waitForExistence(timeout:10))
         XCTAssertTrue(app.staticTexts["The Reading Nook"].exists)
         capture("neighborhood-restored-paused")
@@ -252,7 +254,7 @@ import XCTest
     func testFullScreenCafeStaysBehindPanelsAndCameraCanReset() {
         let app = XCUIApplication()
         app.launchArguments = ["-ui-testing", "-reset-ui-test-save"]
-        app.launch()
+        app.launchIntoCafe()
         let scene = app.otherElements["cafeFloor"]
         XCTAssertTrue(scene.waitForExistence(timeout: 10))
         let original = scene.frame

@@ -245,6 +245,9 @@ final class SimulationTests: XCTestCase {
         let url=FileManager.default.temporaryDirectory.appending(path:UUID().uuidString+".json")
         defer { try? FileManager.default.removeItem(at:url) }
         let store=GameStore(saveURL:url)
+        XCTAssertFalse(store.hasStarted)
+        store.enterCafe()
+        XCTAssertTrue(GameStore(saveURL:url).hasStarted)
         store.game.cafeName="Saved paws"
         store.open()
         store.game.advance(20)
@@ -263,6 +266,8 @@ final class SimulationTests: XCTestCase {
         try original.write(to:url)
         let store=GameStore(saveURL:url)
         XCTAssertNotNil(store.saveWarning)
+        XCTAssertFalse(store.hasStarted)
+        store.enterCafe()
         store.save()
         XCTAssertEqual(try Data(contentsOf:url),original)
     }
