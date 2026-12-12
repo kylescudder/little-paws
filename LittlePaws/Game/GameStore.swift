@@ -72,8 +72,22 @@ import OSLog
         refreshCalendar()
         if !hasStarted {
             hasStarted = true
+            if game.day == 1, game.phase == .preparation {
+                neighborhood.firstDayGuide = FirstDayGuide()
+            }
             save()
         }
+    }
+    func visitedPanel(_ panel: GamePanel) {
+        guard game.phase == .preparation, var guide = neighborhood.firstDayGuide,
+              let topic = FirstDayGuide.Topic.allCases.first(where: { $0.panel == panel }),
+              guide.visited.insert(topic).inserted else { return }
+        neighborhood.firstDayGuide = guide
+        save()
+    }
+    func skipTutorial() {
+        neighborhood.firstDayGuide = nil
+        save()
     }
     func refreshCalendar(_ date: Date = Date()) {
         if !Calendar.current.isDate(date, inSameDayAs: calendarDate) {
@@ -140,6 +154,20 @@ import OSLog
     func open() {
         manage { $0.openDay() }
         if neighborhood.phase == .service { paused = false }
+    }
+    func toggleServicePause() {
+        paused.toggle()
+        if !paused, neighborhood.firstDayGuide?.serviceLesson == .pause {
+            neighborhood.firstDayGuide?.serviceLesson = .speed
+        }
+        save()
+    }
+    func cycleServiceSpeed() {
+        speed = speed == 1 ? 2 : speed == 2 ? 4 : 1
+        if let guide = neighborhood.firstDayGuide, guide.serviceLesson != .done {
+            neighborhood.firstDayGuide?.serviceLesson = .done
+            save()
+        }
     }
     func nextDay() { refreshCalendar(); neighborhood.nextDay(season: season); paused = false; save() }
     func place(column: Int, row: Int) {

@@ -53,6 +53,8 @@ struct Neighborhood: Codable, Sendable {
     var locations = [CafeLocation(id: "home", state: GameState())]
     var milestones: [String] = []
     var weather: CafeWeather?
+    // Missing in existing saves, and after the player skips or finishes the guide.
+    var firstDayGuide: FirstDayGuide?
     var goodwill: Int { locations.reduce(0) { $0 + $1.state.reputation } }
     var activeIndex: Int { locations.firstIndex { $0.id == activeID } ?? 0 }
     var welcomedCatIDs: Set<String> { Set(locations.flatMap { $0.state.staff.map(\.id) }) }
@@ -310,6 +312,7 @@ struct Neighborhood: Codable, Sendable {
     }
     mutating func nextDay(season: CafeSeason = .summer) {
         guard phase == .review else { return }
+        firstDayGuide = nil
         weather?.advance(season: season)
         for i in locations.indices {
             locations[i].state.nextDay()

@@ -44,6 +44,18 @@ private struct CafeView: View {
     @Environment(\.scenePhase) private var scenePhase
     private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
     private var isDecorating: Bool { store.isDecorating }
+    private var tutorialTip: TutorialTip? {
+        guard let guide = store.neighborhood.firstDayGuide, !isDecorating, store.message == nil else { return nil }
+        switch store.game.phase {
+        case .preparation:
+            return guide.preparationTip(game: store.game, panel: panel)
+        case .service:
+            guard panel == nil, store.game.event == nil else { return nil }
+            return guide.serviceTip(paused: store.paused)
+        case .review:
+            return nil
+        }
+    }
 
     var body: some View {
         GeometryReader { geometry in
@@ -63,6 +75,11 @@ private struct CafeView: View {
                 VStack(spacing: 8) {
                     if store.game.phase != .review { header }
                     Spacer(minLength: 0)
+                    if let tutorialTip {
+                        FirstDayCard(tip: tutorialTip, skip: store.skipTutorial)
+                            .frame(width: min(340, geometry.size.width - panelWidth - 36))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                     if panel == nil && !isDecorating, let event = store.game.event {
                         Button {
                             store.game.resolveEvent()
@@ -109,6 +126,9 @@ private struct CafeView: View {
         .onChange(of: store.removing) { _, removing in if removing { panel = nil } }
         .onChange(of: store.restyling) { _, restyling in if restyling { panel = nil } }
         .onChange(of: store.neighborhood.activeID) { _, _ in camera = CafeCamera() }
+        .onChange(of: panel) { _, panel in
+            if let panel { store.visitedPanel(panel) }
+        }
     }
 
     private var header: some View {
@@ -142,15 +162,17 @@ private struct CafeView: View {
                     .font(.system(size: 9, design: .rounded)).foregroundStyle(Color.moss)
             }.padding(.horizontal, 11).frame(height: 44).floatingPaper(radius: 12)
             if store.game.phase == .service {
-                Button { store.paused.toggle(); store.save() } label: {
+                Button(action: store.toggleServicePause) {
                     Image(systemName: store.paused ? "play.fill" : "pause.fill").frame(width: 18)
                 }.buttonStyle(CozyButtonStyle()).clipShape(RoundedRectangle(cornerRadius: 10))
                     .shadow(color: Color.ink.opacity(0.2), radius: 3, y: 2)
                     .accessibilityLabel(store.paused ? "Resume service" : "Pause service")
-                Button("\(store.speed)×") { store.speed = store.speed == 1 ? 2 : store.speed == 2 ? 4 : 1 }
+                    .tutorialHighlight(tutorialTip?.target == .pause || tutorialTip?.target == .resume)
+                Button("\(store.speed)×", action: store.cycleServiceSpeed)
                     .buttonStyle(CozyButtonStyle()).clipShape(RoundedRectangle(cornerRadius: 10))
                     .shadow(color: Color.ink.opacity(0.2), radius: 3, y: 2)
                     .accessibilityLabel("Service speed \(store.speed) times")
+                    .tutorialHighlight(tutorialTip?.target == .speed)
             } else {
                 Button {
                     panel = nil
@@ -160,6 +182,7 @@ private struct CafeView: View {
                     .buttonStyle(CozyButtonStyle(accent: true)).clipShape(RoundedRectangle(cornerRadius: 10))
                     .shadow(color: Color.ink.opacity(0.2), radius: 3, y: 2)
                     .accessibilityIdentifier("openCafe")
+                    .tutorialHighlight(tutorialTip?.target == .open)
             }
         }.frame(height: 46)
     }
@@ -178,6 +201,7 @@ private struct CafeView: View {
                         .foregroundStyle(panel == item ? Color.paper : Color.ink)
                         .background(panel == item ? Color.moss : Color.clear, in: RoundedRectangle(cornerRadius: 10))
                 }.buttonStyle(.plain).accessibilityIdentifier("tab\(item.rawValue)")
+                    .tutorialHighlight(tutorialTip?.target == .panel(item))
             }
         }.padding(5).floatingPaper(radius: 16)
             .frame(maxWidth: .infinity)
@@ -251,7 +275,7 @@ private struct CafeView: View {
         ZStack {
             Color.ink.opacity(0.45).ignoresSafeArea()
             ScrollView {
-                VStack(spacing:12) {
+                VStack(spacing: store.neighborhood.firstDayGuide == nil ? 12 : 7) {
                     Image(systemName:"moon.stars").font(.system(size:24)).foregroundStyle(Color.moss)
                     Text("A lovely little day").font(.system(size:27,weight:.bold,design:.serif))
                     Text("Day \(store.game.day) · \(store.game.report.served) happy visits").font(.system(size:12,design:.rounded))
@@ -283,7 +307,13 @@ private struct CafeView: View {
                             Text("Shared purse: \(store.neighborhood.coins) coins").font(.system(size: 12, weight: .bold, design: .rounded))
                         }
                     }
-                    Text("Everyone has been paid. Time to put our paws up.").font(.system(size:12,design:.rounded)).foregroundStyle(Color.moss)
+                    if store.neighborhood.firstDayGuide != nil {
+                        Text("Your balance is what you earned minus the day’s costs. Tomorrow, check the Pantry before you open.")
+                            .font(.system(size: 12, design: .rounded)).foregroundStyle(Color.moss)
+                            .multilineTextAlignment(.center).accessibilityIdentifier("firstDayReview")
+                    } else {
+                        Text("Everyone has been paid. Time to put our paws up.").font(.system(size:12,design:.rounded)).foregroundStyle(Color.moss)
+                    }
                     HStack {
                         Button("Main menu", action: returnToMenu).buttonStyle(CozyButtonStyle())
                         Button("A brand-new day") { store.nextDay() }.buttonStyle(CozyButtonStyle(accent:true)).accessibilityIdentifier("nextDay")

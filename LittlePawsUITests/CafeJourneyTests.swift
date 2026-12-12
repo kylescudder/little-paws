@@ -73,18 +73,28 @@ import XCTest
         app.buttons["openCafe"].tap()
         let pause=app.buttons["Pause service"]
         XCTAssertTrue(pause.waitForExistence(timeout:10))
+        let hint = app.staticTexts["tutorialAction"]
+        XCTAssertEqual(hint.label, "Tap pause")
+        screenshot("first-service")
         pause.tap()
         XCTAssertTrue(app.buttons["Resume service"].exists)
+        XCTAssertEqual(hint.label, "Tap play to resume")
         screenshot("paused-service")
         app.buttons["Resume service"].tap()
+        XCTAssertEqual(hint.label, "Tap 1× to speed up")
         app.buttons["Service speed 1 times"].tap()
+        XCTAssertFalse(hint.exists)
         app.buttons["Service speed 2 times"].tap()
         XCTAssertTrue(app.buttons["nextDay"].waitForExistence(timeout:100))
         XCTAssertTrue(app.staticTexts["A lovely little day"].exists)
+        XCTAssertTrue(app.staticTexts["firstDayReview"].exists)
+        XCTAssertTrue(app.scrollViews.firstMatch.frame.contains(app.buttons["nextDay"].frame),
+                      "The first report should show the whole next-day button without scrolling")
         screenshot("day-report")
         app.buttons["nextDay"].tap()
         XCTAssertTrue(app.buttons["openCafe"].waitForExistence(timeout:5))
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format:"label BEGINSWITH 'Day 2'")).firstMatch.exists)
+        XCTAssertFalse(app.buttons["Skip tutorial"].exists)
         screenshot("second-morning")
     }
     func testStockOrderAndStaffHiring() {
