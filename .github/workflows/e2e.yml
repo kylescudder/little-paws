@@ -22,18 +22,21 @@ jobs:
       - name: Run end-to-end tests
         run: |
           set -o pipefail
-          mkdir -p artifacts/e2e-ci
+          mkdir -p .artifacts/e2e-ci
           simulator_id="$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/{print $2; exit}')"
           test -n "$simulator_id" || (echo '::error::No available iPhone simulator' && exit 1)
           xcodebuild test -project LittlePaws.xcodeproj -scheme LittlePawsUITests \
             -configuration Debug -destination "platform=iOS Simulator,id=$simulator_id" \
-            -resultBundlePath artifacts/e2e-ci/LittlePawsUITests.xcresult \
-            CODE_SIGNING_ALLOWED=NO 2>&1 | tee artifacts/e2e-ci/run.log
+            -resultBundlePath .artifacts/e2e-ci/LittlePawsUITests.xcresult \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee .artifacts/e2e-ci/run.log
       - name: Save test reports and evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-evidence
           retention-days: 7
+          # Evidence lives under the ignored .artifacts/, which
+          # upload-artifact skips unless hidden files are included.
+          include-hidden-files: true
           path: |
-            artifacts/e2e-ci/
+            .artifacts/e2e-ci/
