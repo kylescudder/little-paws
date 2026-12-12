@@ -66,5 +66,21 @@ schemes:
     build:
       targets:
         LittlePaws: all
+        LittlePawsTests: [test]
+    run:
+      config: Debug
+      executable: LittlePaws
     test:
-      targets: [LittlePawsTests, LittlePawsUITests]
+      targets:
+        - LittlePawsTests
+  LittlePawsUITests:
+    build:
+      targets:
+        LittlePaws: all
+        LittlePawsUITests: [test]
+    run:
+      config: Debug
+      executable: LittlePaws
+    test:
+      targets:
+        - LittlePawsUITests

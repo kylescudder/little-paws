@@ -32,12 +32,17 @@ Install full Xcode (iOS 18+ SDK) and XcodeGen (`brew install xcodegen`). Run `./
 
 ```sh
 ./setup.sh
+# Unit tests: simulation and persistence (seconds)
 xcodebuild test -project LittlePaws.xcodeproj -scheme LittlePaws \
   -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
   -resultBundlePath .artifacts/TestResults.xcresult CODE_SIGNING_ALLOWED=NO
+# E2E: UI journeys through the real app (about half an hour)
+xcodebuild test -project LittlePaws.xcodeproj -scheme LittlePawsUITests \
+  -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
+  -resultBundlePath .artifacts/LittlePawsUITests.xcresult CODE_SIGNING_ALLOWED=NO
 ```
 
-Substitute a simulator installed on your machine. Use `-only-testing:LittlePawsTests` for simulation/persistence checks. UI tests attach screenshots to the result bundle and use an isolated debug-only save, preserving the player's café.
+Substitute a simulator installed on your machine. The `LittlePaws` scheme runs the unit tests, like the main scheme in the other house apps; the `LittlePawsUITests` scheme runs the UI journeys, which are this app's end-to-end tests. UI tests attach screenshots to the result bundle and use an isolated debug-only save, preserving the player's café.
 
 ## Apple setup
 
@@ -47,7 +52,7 @@ Register that explicit bundle ID in Apple Developer and create the Little Paws i
 
 ## Releasing
 
-The **iOS · Build** GitHub Action generates the project and runs the simulator suite on pull requests and main pushes. **iOS · TestFlight** runs tests, validates signing, archives Release, checks the archived app, exports an IPA, uploads it and waits for Apple processing. It runs for app/release changes on `main` or a manual run on `main`. Retries use a fresh `<run>.<attempt>` build number. A manual `verify_delivery_id` run checks an existing upload without uploading again.
+The **iOS · Build** GitHub Action (check *Build and test for simulator*) generates the project, builds it and runs the unit tests on pull requests and main pushes. **End-to-end** (check *E2E tests*), named like the other house apps' end-to-end workflow, runs the UI journeys on pull requests and keeps the result bundle and log as the `e2e-evidence` artifact for seven days. **iOS · TestFlight** runs the unit tests, validates signing, archives Release, checks the archived app, exports an IPA, uploads it and waits for Apple processing. It runs for app/release changes on `main` or a manual run on `main`. Retries use a fresh `<run>.<attempt>` build number. A manual `verify_delivery_id` run checks an existing upload without uploading again.
 
 Configure these repository Actions secrets; the names match the house apps:
 

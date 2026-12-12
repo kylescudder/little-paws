@@ -10,7 +10,7 @@ The shared release subset is in `Scripts/shared-ios-release.sha256`. Read `Scrip
 
 # Common commands
 
-Run `./setup.sh` to generate the project. Build/test the LittlePaws scheme with `xcodebuild` on an available iOS simulator. Keep derived data and evidence under ignored `.artifacts/`.
+Run `./setup.sh` to generate the project. Build/test the LittlePaws scheme (unit tests) and the LittlePawsUITests scheme (UI journeys, the E2E check) with `xcodebuild` on an available iOS simulator. Keep derived data and evidence under ignored `.artifacts/`.
 
 # Backend
 
