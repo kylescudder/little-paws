@@ -31,6 +31,7 @@ import OSLog
     var chosenLooks: [String: FurnitureLook] = [:]
     var isDecorating: Bool { selectedFurniture != nil || removing || restyling }
     var saveWarning: String?
+    private(set) var hasStarted = false
     var location: CafeLocation { neighborhood.locations[neighborhood.activeIndex] }
     private let saveURL: URL
     private let logger = Logger(subsystem: "uk.co.kylescudder.littlepaws", category: "Save")
@@ -50,6 +51,7 @@ import OSLog
                     guard legacy.version == 1 else { throw CocoaError(.fileReadCorruptFile) }
                     neighborhood = Neighborhood(legacy: legacy)
                 }
+                hasStarted = true
             } else { neighborhood = Neighborhood() }
         } catch {
             neighborhood = Neighborhood()
@@ -65,6 +67,13 @@ import OSLog
         neighborhood.migrateLegacyStaff()
         neighborhood.migrateLegacyDecor()
         paused = neighborhood.phase == .service
+    }
+    func enterCafe() {
+        refreshCalendar()
+        if !hasStarted {
+            hasStarted = true
+            save()
+        }
     }
     func refreshCalendar(_ date: Date = Date()) {
         if !Calendar.current.isDate(date, inSameDayAs: calendarDate) {

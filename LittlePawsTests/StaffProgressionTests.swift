@@ -1,7 +1,14 @@
 import XCTest
+import UIKit
 @testable import AppUnderTest
 
 final class StaffProgressionTests: XCTestCase {
+    func testEveryCatHasABundledCreditsPhoto() {
+        for cat in CatStaff.candidates {
+            XCTAssertNotNil(UIImage(named: "cat-\(cat.id)")?.cgImage, cat.name)
+        }
+    }
+
     func testExactRosterAndStartingPair() {
         XCTAssertEqual(CatStaff.candidates.map(\.name), ["Ollie","Freddie","Eddie","Echo","Snips","Duffy","Charlie","Sal"])
         XCTAssertEqual(GameState().staff.map(\.id), ["ollie","freddie"])

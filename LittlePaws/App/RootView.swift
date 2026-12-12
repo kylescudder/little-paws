@@ -9,10 +9,38 @@ enum GamePanel: String, CaseIterable, Identifiable {
     }
 }
 struct RootView: View {
+    let store: GameStore
+    @State private var showingMenu = true
+    @State private var showSaveWarning = false
+
+    var body: some View {
+        ZStack {
+            if showingMenu {
+                MainMenu(store: store) {
+                    store.enterCafe()
+                    showingMenu = false
+                }
+            } else {
+                CafeView(store: store) {
+                    store.paused = true
+                    store.stopDecorating()
+                    store.save()
+                    showingMenu = true
+                }
+            }
+        }
+        .onAppear { showSaveWarning = store.saveWarning != nil }
+        .alert("Saved café needs attention", isPresented: $showSaveWarning) {
+            Button("Keep original save safe") { }
+        } message: { Text(store.saveWarning ?? "") }
+    }
+}
+
+private struct CafeView: View {
     @Bindable var store: GameStore
+    let returnToMenu: () -> Void
     @State private var panel: GamePanel?
     @State private var camera = CafeCamera()
-    @State private var showSaveWarning = false
     @Environment(\.scenePhase) private var scenePhase
     private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
     private var isDecorating: Bool { store.isDecorating }
@@ -33,7 +61,7 @@ struct RootView: View {
                 .ignoresSafeArea()
 
                 VStack(spacing: 8) {
-                    header
+                    if store.game.phase != .review { header }
                     Spacer(minLength: 0)
                     if panel == nil && !isDecorating, let event = store.game.event {
                         Button {
@@ -81,16 +109,16 @@ struct RootView: View {
         .onChange(of: store.removing) { _, removing in if removing { panel = nil } }
         .onChange(of: store.restyling) { _, restyling in if restyling { panel = nil } }
         .onChange(of: store.neighborhood.activeID) { _, _ in camera = CafeCamera() }
-        .onAppear { showSaveWarning = store.saveWarning != nil }
-        .alert("Saved café needs attention", isPresented: $showSaveWarning) {
-            Button("Keep original save safe") { }
-        } message: { Text(store.saveWarning ?? "") }
     }
 
     private var header: some View {
         HStack(alignment: .top, spacing: 8) {
-            HStack(spacing: 8) {
-                Image(systemName: "pawprint.fill").font(.system(size: 21)).foregroundStyle(Color.moss)
+            HStack(spacing: 4) {
+                Button(action: returnToMenu) {
+                    Image(systemName: "line.3.horizontal")
+                        .font(.system(size: 20, weight: .bold)).foregroundStyle(Color.moss)
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityLabel("Main menu")
                 VStack(alignment: .leading, spacing: 2) {
                     Text(store.game.cafeName).font(.system(size: 19, weight: .bold, design: .serif)).lineLimit(1)
                     HStack(spacing: 8) {
@@ -98,7 +126,7 @@ struct RootView: View {
                         Text("\(store.game.staff.count) helping paws")
                     }.font(.system(size: 9, design: .rounded)).foregroundStyle(Color.moss)
                 }
-            }.padding(.horizontal, 12).padding(.vertical, 8).floatingPaper(radius: 12)
+            }.padding(.trailing, 12).padding(.vertical, 2).floatingPaper(radius: 12)
             Spacer(minLength: 6)
             Label("\(store.game.coins)", systemImage: "circle.fill")
                 .font(.system(size: 14, weight: .bold, design: .rounded))
@@ -256,7 +284,10 @@ struct RootView: View {
                         }
                     }
                     Text("Everyone has been paid. Time to put our paws up.").font(.system(size:12,design:.rounded)).foregroundStyle(Color.moss)
-                    Button("A brand-new day") { store.nextDay() }.buttonStyle(CozyButtonStyle(accent:true)).accessibilityIdentifier("nextDay")
+                    HStack {
+                        Button("Main menu", action: returnToMenu).buttonStyle(CozyButtonStyle())
+                        Button("A brand-new day") { store.nextDay() }.buttonStyle(CozyButtonStyle(accent:true)).accessibilityIdentifier("nextDay")
+                    }
                 }.padding(22).frame(maxWidth:.infinity).background(Color.paper).overlay(Rectangle().strokeBorder(Color(hex:"B9A17B"),lineWidth:3))
             }.frame(maxWidth:480,maxHeight:310).padding(16)
         }

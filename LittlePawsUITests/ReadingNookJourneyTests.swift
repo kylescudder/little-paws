@@ -10,7 +10,7 @@ import XCTest
     private func launch(_ arguments: [String]) -> XCUIApplication {
         let app=XCUIApplication()
         app.launchArguments=["-ui-testing","-reset-ui-test-save"]+arguments
-        app.launch()
+        app.launchIntoCafe()
         XCTAssertTrue(app.otherElements["cafeFloor"].waitForExistence(timeout:10))
         return app
     }

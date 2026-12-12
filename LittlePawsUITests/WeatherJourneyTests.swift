@@ -11,7 +11,7 @@ import XCTest
         let app=XCUIApplication()
         app.launchArguments=["-ui-testing","-reset-ui-test-save","-season-\(season)","-weather-\(weather)"]
         if evening { app.launchArguments.append("-weather-evening") }
-        app.launch()
+        app.launchIntoCafe()
         let floor=app.otherElements["cafeFloor"]
         XCTAssertTrue(floor.waitForExistence(timeout:10))
         XCTAssertTrue(floor.label.contains("\(season.capitalized), \(weather == "windy" ? "Breezy" : weather.capitalized) outside"))
@@ -47,7 +47,7 @@ import XCTest
     func testRainSpellSpansDaysAndRelaunch() {
         let app=XCUIApplication()
         app.launchArguments=["-ui-testing","-reset-ui-test-save","-season-autumn","-weather-rain","-weather-review"]
-        app.launch()
+        app.launchIntoCafe()
         XCTAssertTrue(app.buttons["nextDay"].waitForExistence(timeout:10))
         app.buttons["nextDay"].tap()
         let status=app.descendants(matching:.any).matching(identifier:"weatherStatus").firstMatch
@@ -58,7 +58,7 @@ import XCTest
         app.buttons["tabYour café"].tap()
         app.terminate()
         app.launchArguments=["-ui-testing","-season-autumn"]
-        app.launch()
+        app.launchIntoCafe()
         XCTAssertTrue(status.waitForExistence(timeout:10))
         XCTAssertTrue(status.label.contains("Rain"))
         XCTAssertEqual(status.value as? String,"1 café day in this weather spell")
@@ -79,7 +79,7 @@ import XCTest
     func testReduceMotionKeepsWeatherSceneStatic() {
         let app=XCUIApplication()
         app.launchArguments=["-ui-testing","-reset-ui-test-save","-season-autumn","-weather-rain","-reduce-motion-fixture"]
-        app.launch()
+        app.launchIntoCafe()
         XCTAssertTrue(app.otherElements["cafeFloor"].waitForExistence(timeout:10))
         let before=XCUIScreen.main.screenshot().image.pngData()
         Thread.sleep(forTimeInterval:1.3)

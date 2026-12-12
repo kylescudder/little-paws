@@ -40,6 +40,10 @@ Furniture is placed one piece per grid cell; store and place to move it. Art and
 
 ## Café-first interface
 
+The main menu offers Start on the first visit and Continue with the active café and day on later visits. How to play is available before starting. The menu button beside the café name and the Main menu button on the evening report save progress and return to the title screen. Continuing a service leaves it paused until the player resumes it.
+
+Credits pairs each of the eight cats’ real photos with their name and pixel portrait in welcome-book order. All photos are bundled with the game and available from the first launch, regardless of which cats have joined the café. Tap a photo to enlarge it and use the arrows to browse the album.
+
 The café fills the display behind compact parchment HUD plaques and a floating tool dock. Management panels overlay the room without resizing it. The counter and menu boards open the menu; cats open the team panel; supply jars open the pantry. Background taps dismiss panels. The room can be panned and pinched, with a reset-view control. Selecting or storing furniture tucks the catalogue away and brings up a compact placement toolbar so the player can work directly on the floor. Camera position is temporary UI state, independent of saved café progress.
 
 ## Weather, seasons and materials
