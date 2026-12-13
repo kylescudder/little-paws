@@ -62,6 +62,7 @@ import SwiftUI
                 store.paused = true
             }
             store.reduceMotionForTesting = ProcessInfo.processInfo.arguments.contains("-reduce-motion-fixture")
+            if ProcessInfo.processInfo.arguments.contains("-slow-service-clock") { store.secondsPerServiceTick = 4 }
             if ProcessInfo.processInfo.arguments.contains("-weather-review") { store.game.phase = .review }
             _store = State(initialValue: store)
         } else { _store = State(initialValue: GameStore()) }

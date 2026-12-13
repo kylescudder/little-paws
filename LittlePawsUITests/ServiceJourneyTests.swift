@@ -64,22 +64,23 @@ import XCTest
         capture("07-static-tea")
     }
 
+    // Collecting lasts 1.5 service ticks. A slow clock keeps it longer than a CI snapshot gap.
     func testDryDayGuestTakesACoffeeToGo() {
-        let app = launch(weather: "clear")
+        let app = launch(weather: "clear", fixtures: ["-slow-service-clock"])
         let floor = app.otherElements["cafeFloor"]
-        waitFor("Guest to go ordering", on: floor, timeout: 30)
+        waitFor("Guest to go ordering", on: floor, timeout: 120)
         capture("08-to-go-order")
-        waitFor("Guest to go collecting", on: floor)
+        waitFor("Guest to go collecting", on: floor, timeout: 30)
         capture("09-to-go-collected")
-        waitFor("Guest to go leaving", on: floor)
+        waitFor("Guest to go leaving", on: floor, timeout: 30)
         capture("10-to-go-leaving")
     }
 
     func testPastriesWithoutASeatGoOutInPaperBags() {
-        let app = launch(weather: "clear", fixtures: ["-takeaway-bakery-fixture"])
+        let app = launch(weather: "clear", fixtures: ["-takeaway-bakery-fixture", "-slow-service-clock"])
         let floor = app.otherElements["cafeFloor"]
-        waitFor("to go ordering · Pawprint bun", on: floor, timeout: 18)
-        waitFor("to go collecting · Pawprint bun", on: floor)
+        waitFor("to go ordering · Pawprint bun", on: floor, timeout: 90)
+        waitFor("to go collecting · Pawprint bun", on: floor, timeout: 30)
         app.buttons["Pause service"].tap()
         XCTAssertTrue(app.buttons["Resume service"].waitForExistence(timeout: 5))
         capture("11-paper-bags")
