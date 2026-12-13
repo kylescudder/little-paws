@@ -197,8 +197,14 @@ extension Neighborhood {
                                       nextDay: next(3 + order * 3, every: 28), guestID: cat.id, guestName: cat.name))
                 }
             case .neighbour:
-                list.append(.init(kind: kind, title: theme.fill(theme.title, guest: cafe.regularName, cafe: cafe.state.cafeName),
-                                  nextDay: next(5 + i * 4, every: 28), guestID: cafe.id, guestName: cafe.regularName))
+                // Dates come from the friendship scrapbook, so the calendar and the visit agree.
+                for neighbour in Neighbour.allCases where neighbour.cafeID == cafe.id {
+                    for date in neighbour.birthdays {
+                        let guest = neighbour.birthdays.count > 1 ? "\(neighbour.id).\(date.name.lowercased())" : neighbour.id
+                        list.append(.init(kind: kind, title: theme.fill(theme.title, guest: date.name, cafe: cafe.state.cafeName),
+                                          nextDay: neighbour.nextBirthday(date.day, from: day), guestID: guest, guestName: date.name))
+                    }
+                }
             case .anniversary:
                 list.append(.init(kind: kind, title: theme.fill(theme.title, guest: nil, cafe: cafe.state.cafeName),
                                   nextDay: next((cafe.openingDay ?? 1) + 28, every: 28), guestID: cafe.id))
@@ -282,7 +288,7 @@ extension CafeLocation {
         if game.tick == theme.orderTick {
             if let id = plan.recipeID {
                 for _ in 0..<theme.portions {
-                    if let name = game.serveSpecial(id) { plan.served.append(name) }
+                    if let item = game.serveOptionalOrder([id]) { plan.served.append(item.name) }
                 }
             }
             game.note(plan.served.first.map { "\(plan.title): the guests have arrived. \(plan.served.count) × \(theme.special($0))." }

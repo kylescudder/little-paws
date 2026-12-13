@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The decorating catalogue: furniture with styles and colours, then floors and walls.
 struct DecorPanel: View {
-    enum Section: String, CaseIterable { case furniture = "Furniture", floor = "Floor", walls = "Walls", room = "Room" }
+    enum Section: String, CaseIterable { case furniture = "Items", floor = "Floor", walls = "Walls", room = "Room", ideas = "Ideas" }
     @Bindable var store: GameStore
     /// Opening a piece or switching sections starts from the top of the panel.
     var scrollToTop: () -> Void = {}
@@ -28,6 +28,12 @@ struct DecorPanel: View {
             case .floor: surfaces(.floor)
             case .walls: surfaces(.wall)
             case .room: room
+            case .ideas:
+                ActivityGuide(store: store) { item in
+                    category = item.category
+                    piece = item.id
+                    section = .furniture
+                }
             }
         }
         .onChange(of: piece) { _, _ in scrollToTop() }
@@ -98,6 +104,17 @@ struct DecorPanel: View {
                 .font(.system(size: 11, weight: .semibold, design: .rounded)).foregroundStyle(Color.moss)
                 .accessibilityIdentifier("chosenLook")
             tags(item)
+            if let hint = item.activityHint {
+                Text(hint).font(.system(size: 11, design: .rounded))
+            }
+            if ["garden-table", "window-counter"].contains(item.id),
+               CafeLayout(store.game).suggestedTiles(for: item.id, game: store.game).isEmpty {
+                Text("No free spots right now. A new piece will stay in storage until you make space.")
+                    .font(.system(size: 11, weight: .bold, design: .rounded))
+            }
+            if item.id == "noticeboard", let request = store.game.boardRequest {
+                Text("Today’s request · \(request.name)").font(.system(size: 11, weight: .bold, design: .rounded))
+            }
             LookPicker(item: item, look: look, layout: .grid) { store.choose($0, for: item.id) }
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
