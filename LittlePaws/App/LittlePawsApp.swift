@@ -13,6 +13,9 @@ import SwiftUI
                 store.game.reputation = 80
                 store.save()
             }
+            if ProcessInfo.processInfo.arguments.contains("-recipe-book-fixture") {
+                RecipeBookFixture.apply(to: store)
+            }
             if ProcessInfo.processInfo.arguments.contains("-staff-unlock-fixture") {
                 store.game.reputation = 12
                 store.save()

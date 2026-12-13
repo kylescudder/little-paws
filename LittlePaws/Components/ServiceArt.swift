@@ -155,7 +155,7 @@ extension PixelPainter {
             rect(x-4,y-11,9,2,dark); rect(x-3,y-12,7,2,dark)
             rect(x-3,y-11,7,1,"F7EEDC")
             rect(x-3,y-9,7,9,dark); rect(x-2,y-9,5,8,"FFF6E4")
-            rect(x-2,y-6,5,3,["tea":"86B9A2","cocoa":"DF8D73"][batch.recipeID ?? ""] ?? "B9784A")
+            rect(x-2,y-6,5,3,["tea":"86B9A2","cocoa":"DF8D73"][batch.recipeID ?? ""] ?? Self.newDish(batch.recipeID)?.tint ?? "B9784A")
             rect(x+1,y-9,1,2,"FFFFFF")
         }
     }
@@ -175,6 +175,7 @@ extension PixelPainter {
     }
 
     private func serviceDish(_ recipe: String?, _ x: Double, _ y: Double) {
+        if let added = Self.newDish(recipe) { trayDish(added, x: x, y: y); return }
         let dark = "77422D"
         switch recipe {
         case "bun", "cookie":
