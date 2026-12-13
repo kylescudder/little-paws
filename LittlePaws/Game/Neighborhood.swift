@@ -134,7 +134,7 @@ struct Neighborhood: Codable, Sendable {
         var state = GameState()
         state.cafeName = site.name
         state.day = locations[activeIndex].state.day
-        state.stock = Ingredient.all.map { StockBatch(ingredient: $0.id, quantity: 14, expires: state.day + $0.shelfLife, quality: 1) }
+        state.stock = Ingredient.staples.map { StockBatch(ingredient: $0.id, quantity: 14, expires: state.day + $0.shelfLife, quality: 1) }
         state.report = DayReport(day: state.day)
         state.floorID = site.floor
         state.wallpaper = site.wallpaper
@@ -317,7 +317,7 @@ struct Neighborhood: Codable, Sendable {
         firstDayGuide = nil
         weather?.advance(season: season)
         for i in locations.indices {
-            locations[i].state.nextDay()
+            locations[i].state.nextDay(season: season)
             locations[i].operating = false
         }
         phase = .preparation

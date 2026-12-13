@@ -5,5 +5,5 @@ struct ServiceBatch: Codable, Equatable, Sendable {
     let recipeID: String?
     let served: Int
     let missed: Int
-    var pastry: Bool { ["bun", "cake", "cookie"].contains(recipeID ?? "") }
+    var pastry: Bool { recipeID.flatMap(Recipe.find).map { !$0.isDrink } ?? false }
 }

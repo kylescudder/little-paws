@@ -11,7 +11,17 @@ import OSLog
     #if DEBUG
     var sceneryDateOverride: Date?
     var reduceMotionForTesting = false
+    /// UI journeys on slow simulators stretch each service tick so brief moments, such as a guest
+    /// collecting a takeaway, outlast the gap between accessibility snapshots.
+    var secondsPerServiceTick = 1.0
     #endif
+    private var secondsPerTick: Double {
+        #if DEBUG
+        return secondsPerServiceTick
+        #else
+        return 1
+        #endif
+    }
     var season: CafeSeason {
         #if DEBUG
         if let sceneryDateOverride { return CafeSeason(date: sceneryDateOverride) }
@@ -40,7 +50,7 @@ import OSLog
     func serviceTime(at date: Date) -> Double {
         let end = Double(neighborhood.tick)
         if paused { return neighborhood.pausedServiceTime ?? end }
-        let fraction = min(1, max(0, date.timeIntervalSince(serviceUpdate)))
+        let fraction = min(1, max(0, date.timeIntervalSince(serviceUpdate) / secondsPerTick))
         return serviceStart + (end - serviceStart) * fraction
     }
 
@@ -172,6 +182,7 @@ import OSLog
     func hire(_ id: String) { manage { $0.hire(id) } }
     func tick() {
         guard !paused, neighborhood.phase == .service else { return }
+        if secondsPerTick > 1, Date().timeIntervalSince(serviceUpdate) < secondsPerTick - 0.5 { return }
         serviceStart = Double(neighborhood.tick)
         serviceUpdate = Date()
         neighborhood.advance(speed)

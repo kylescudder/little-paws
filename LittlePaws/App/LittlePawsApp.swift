@@ -13,6 +13,9 @@ import SwiftUI
                 store.game.reputation = 80
                 store.save()
             }
+            if ProcessInfo.processInfo.arguments.contains("-recipe-book-fixture") {
+                RecipeBookFixture.apply(to: store)
+            }
             if ProcessInfo.processInfo.arguments.contains("-staff-unlock-fixture") {
                 store.game.reputation = 12
                 store.save()
@@ -59,6 +62,7 @@ import SwiftUI
                 store.paused = true
             }
             store.reduceMotionForTesting = ProcessInfo.processInfo.arguments.contains("-reduce-motion-fixture")
+            if ProcessInfo.processInfo.arguments.contains("-slow-service-clock") { store.secondsPerServiceTick = 4 }
             if ProcessInfo.processInfo.arguments.contains("-weather-review") { store.game.phase = .review }
             _store = State(initialValue: store)
         } else { _store = State(initialValue: GameStore()) }
