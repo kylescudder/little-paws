@@ -22,6 +22,7 @@ struct ServiceFrame {
     let guests: [Guest]
     let staff: [Worker]
     let beat: Int
+    let activityWalks: [String: CGPoint]
 
     func description(menu: [MenuItem]) -> String {
         let orders = guests.filter { !$0.visit.companion }.map { guest in
@@ -104,7 +105,13 @@ extension ServicePlan {
             }
             return .init(cat: station.cat, point: point, job: job, order: order)
         }
-        return .init(guests: guests, staff: staff, beat: reduced ? 0 : Int(time * 5))
+        var walks: [String: CGPoint] = [:]
+        if !reduced {
+            for arrival in arrivals where time < arrival.start + 2.65 {
+                walks[arrival.id] = position(on: arrival.path, fraction: (time - arrival.start) / 2.65)
+            }
+        }
+        return .init(guests: guests, staff: staff, beat: reduced ? 0 : Int(time * 5), activityWalks: walks)
     }
 
     /// Travel at a constant pixel speed around corners, including short final steps.

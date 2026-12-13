@@ -22,16 +22,20 @@ struct CafeScene: View {
     }
     var body: some View {
         GeometryReader { geometry in
-            let layout = CafeLayout(store.game)
+            let layout = CafeLayout(store.game, placingGarden: store.selectedFurniture == "garden-table")
             let service = ServicePlan(store.game, layout: layout, operating: store.location.operating, weather: store.weather.kind,
                                       neighbours: store.location.neighbourReservations)
             let bounds = layout.bounds
             let sceneWidth = bounds.width, sceneHeight = bounds.height
             let roomFill = max(geometry.size.width / sceneWidth, geometry.size.height / sceneHeight)
             // Keep the door and the front tables above the dock while watching service.
-            let fill = service.open ? min(roomFill, geometry.size.height / 310) : roomFill
+            let overview = layout.showsGarden || (service.open && !service.activities.isEmpty)
+            let focusBottom = layout.showsGarden ? 350.0 : 276.0
+            let preferred = service.open ? min(roomFill, geometry.size.height / 310) : roomFill
+            let fill = overview ? min(roomFill, max(100, geometry.size.height - 144) / (focusBottom - 58)) : preferred
             let doorstep = geometry.size.height / 2 + (300 - bounds.midY) * fill
-            let raise = service.open ? max(0, doorstep - geometry.size.height + 72) : 0
+            let raise = overview ? geometry.size.height / 2 + (focusBottom - bounds.midY) * fill - geometry.size.height + 94
+                : service.open ? max(0, doorstep - geometry.size.height + 72) : 0
             // A bigger café can be pinched out far enough to see the whole room at once.
             let minZoom = min(0.85, min(geometry.size.width / sceneWidth, geometry.size.height / sceneHeight) / fill)
             let scale = fill * camera.zoom * magnification
@@ -51,8 +55,11 @@ struct CafeScene: View {
                     ctx.translateBy(x: origin.x, y: origin.y)
                     ctx.scaleBy(x: scale, y: scale)
                     ctx.translateBy(x: -bounds.minX, y: -bounds.minY)
-                    draw(PixelPainter(context: ctx), layout: layout, time: motionIsReduced ? 0 : time, frame: frame)
+                    draw(PixelPainter(context: ctx), layout: layout, time: motionIsReduced ? 0 : time, frame: frame, activities: service.activities)
                 }
+            }
+            .overlay(alignment: .top) {
+                ActivityFeedback(store: store).padding(.top, 62)
             }
             .background(Color(hex: "C2CCA5"))
             .clipped()
@@ -82,13 +89,25 @@ struct CafeScene: View {
                 ForEach(store.location.seatedNeighbours) { guest in
                     Button("Visit \(guest.name)") { onRoomTap(.neighbour(guest)) }
                 }
+                if let id = store.selectedFurniture {
+                    ForEach(layout.suggestedTiles(for: id, game: store.game), id: \.self) { tile in
+                        Button("Place at column \(tile.column), row \(tile.row)") { store.place(column: tile.column, row: tile.row) }
+                    }
+                }
+                if store.removing || store.restyling {
+                    ForEach(store.game.furniture) { piece in
+                        Button("\(store.removing ? "Store" : "Restyle") \(piece.item.name) at column \(piece.column), row \(piece.row)") {
+                            store.place(column: piece.column, row: piece.row)
+                        }
+                    }
+                }
                 Button("Manage menu") { onRoomTap(.menu) }
                 Button("Meet the cats") { onRoomTap(.team) }
                 Button("Check pantry") { onRoomTap(.pantry) }
             }
-            .accessibilityLabel("\(store.game.cafeName) café floor, \(store.game.seats) seats, \(store.game.furniture.count) decorations, \(store.game.readingNooks.count) reading \(store.game.readingNooks.count == 1 ? "nook" : "nooks"), \(store.season.rawValue), \(store.weather.kind.label) outside" + (store.location.seatedNeighbours.isEmpty ? "" : ", visiting " + store.location.seatedNeighbours.map(\.name).joined(separator: ", ")))
+            .accessibilityLabel("\(store.game.cafeName) café floor, \(store.game.seats) seats, \(store.game.furniture.count) decorations, \(store.game.readingNooks.count) reading \(store.game.readingNooks.count == 1 ? "nook" : "nooks"), \(store.season.rawValue), \(store.weather.kind.label) outside" + (store.location.seatedNeighbours.isEmpty ? "" : ", visiting " + store.location.seatedNeighbours.map(\.name).joined(separator: ", ")) + service.activityDescription(store.game, operating: store.location.operating))
             .accessibilityValue(service.open ? service.frame(at: sceneTime(.now), reduced: motionIsReduced).description(menu: store.game.menu) : "")
-            .accessibilityHint(store.restyling ? "Tap a piece in your café to restyle it" : store.removing ? "Tap a piece to store it" : store.selectedFurniture == nil ? "Drag to look around, pinch to zoom. Choose Decorate to arrange furniture" : "Tap an empty floor tile to place your furniture")
+            .accessibilityHint(store.restyling ? "Tap a piece in your café to restyle it" : store.removing ? "Tap a piece to store it" : store.selectedFurniture == nil ? "Drag to look around, pinch to zoom. Choose Decorate to arrange furniture" : (store.selectedFurniture.flatMap { Furniture.find($0).activityHint } ?? "Tap an empty floor tile to place your furniture"))
         }
     }
     private func sceneTime(_ date: Date) -> Double {
@@ -105,6 +124,10 @@ struct CafeScene: View {
         for entry in service.frame(at: sceneTime(.now), reduced: motionIsReduced).staff {
             if CGRect(x: entry.point.x-16, y: entry.point.y-29, width: 32, height: 32).contains(point) { return .team }
         }
+        for group in service.activities where group.sleeper != nil {
+            let at = layout.anchor(column: group.host.column, row: group.host.row)
+            if CGRect(x: at.x-20, y: at.y-16, width: 40, height: 32).contains(point) { return .team }
+        }
         if CGRect(x: 83, y: 88, width: 30, height: 29).contains(point) { return .pantry }
         if CGRect(x: 31, y: 91, width: 82, height: 54).contains(point) { return .menu }
         for piece in store.game.furniture where piece.item.category == .boards {
@@ -113,7 +136,7 @@ struct CafeScene: View {
         }
         return .background
     }
-    private func draw(_ p: PixelPainter, layout: CafeLayout, time: TimeInterval, frame: ServiceFrame) {
+    private func draw(_ p: PixelPainter, layout: CafeLayout, time: TimeInterval, frame: ServiceFrame, activities: [FurnitureActivity]) {
         let game = store.game
         let season = store.season
         let weather = store.weather
@@ -187,7 +210,8 @@ struct CafeScene: View {
 
         // Subtle contact shadows anchor only the furniture the player actually placed.
         for placed in game.furniture where placed.item.category != .rugs && !layout.isWall(placed.column, placed.row) {
-            let xx = 52+Double(placed.column)*44, yy = 115+Double(placed.row)*31
+            let at = layout.anchor(column: placed.column, row: placed.row)
+            let xx = at.x, yy = at.y
             p.context.fill(Path(CGRect(x:xx-18,y:yy+10,width:38,height:5)),with:.color(Color(hex:"564D43").opacity(0.16)))
         }
         // Rugs are under everything, then remaining furniture is sorted by depth.
@@ -197,6 +221,7 @@ struct CafeScene: View {
         for placed in game.furniture.filter({ $0.item.category != .rugs }).sorted(by: { $0.row < $1.row }) {
             let at = layout.anchor(column: placed.column, row: placed.row)
             p.furniture(placed.item,look:placed.look,at.x,at.y)
+            if placed.furnitureID == "fireplace" { p.hearth(at.x,at.y,beat:Int(time*3)) }
         }
         // Readers sink into lamplit comfy chairs; in the morning an open book keeps their place.
         for (index, nook) in game.readingNooks.enumerated() {
@@ -234,8 +259,8 @@ struct CafeScene: View {
         lightContext.clip(to:interior,style:FillStyle(eoFill:true))
         let lighting = PixelPainter(context:lightContext)
         // A side-table lamp glows lower than a tall floor lamp.
-        let lamps = game.furniture.filter { $0.item.category == .lamps }.map {
-            (x: 52+Double($0.column)*44, y: 115+Double($0.row)*31, glow: $0.furnitureID == "table-lamp" ? 11.0 : 22.0)
+        let lamps = game.furniture.filter { $0.item.category == .lamps || $0.furnitureID == "fireplace" }.map {
+            (x: 52+Double($0.column)*44, y: 115+Double($0.row)*31, glow: $0.furnitureID == "fireplace" ? 1.0 : $0.furnitureID == "table-lamp" ? 11.0 : 22.0)
         }
         let shade = CafeLighting.shade(weather:weather.kind,evening:evening)
         let daylight = CafeLighting.daylight(weather:weather.kind,evening:evening)
@@ -265,23 +290,38 @@ struct CafeScene: View {
             lighting.lightPool(lamp.x,lamp.y-lamp.glow,width:44,height:32,strength:0.12)
             lighting.lightPool(lamp.x,lamp.y-lamp.glow+1,width:18,height:12,strength:0.32,color:"FFE7B0")
         }
+        for group in activities where group.isActive(in: game, operating: store.location.operating) {
+            p.activity(group, in: game, layout: layout, time: time, walks: frame.activityWalks)
+        }
         p.service(frame)
         for table in store.location.neighbourTables {
             let at = layout.anchor(column: table.column, row: table.row)
             p.visit(table.guest, at: at, page: store.location.page(for: table.guest), day: game.day, front: table.row == 4)
         }
         if store.isDecorating {
-            for tile in layout.tiles where !game.isWalkway(tile.row) {
-                let y = layout.walls[tile].map { $0.bottom-32 } ?? 102+Double(tile.row)*31
-                p.rect(32+Double(tile.column)*44,y,40,1,"FAEBC6")
-                p.rect(32+Double(tile.column)*44,y,1,27,"FAEBC6")
+            if let id = store.selectedFurniture, id == "garden-table" || id == "window-counter" {
+                for tile in layout.suggestedTiles(for: id, game: game) {
+                    let at = layout.anchor(column: tile.column, row: tile.row)
+                    p.rect(at.x-15,at.y-10,30,20,"536749")
+                    p.rect(at.x-14,at.y-9,28,18,"8D9A61")
+                    p.rect(at.x-7,at.y-2,14,4,"FFF2CD")
+                    p.rect(at.x-2,at.y-7,4,14,"FFF2CD")
+                }
+            } else {
+                for tile in layout.tiles where !game.isWalkway(tile.row) {
+                    let y = layout.walls[tile].map { $0.bottom-32 } ?? 102+Double(tile.row)*31
+                    p.rect(32+Double(tile.column)*44,y,40,1,"FAEBC6")
+                    p.rect(32+Double(tile.column)*44,y,1,27,"FAEBC6")
+                }
             }
         }
         // The piece being restyled wears a soft dashed outline so the player can see which one changes.
         if let target = game.furniture.first(where: { $0.id == store.restyleTarget }) {
             let wall = layout.walls[.init(column: target.column, row: target.row)]
-            let x = 30+Double(target.column)*44, y = wall.map { $0.bottom-56 } ?? 100+Double(target.row)*31
-            let h: Double = wall == nil ? 31 : 50
+            let at = layout.anchor(column: target.column, row: target.row)
+            let garden = target.furnitureID == "garden-table"
+            let x = at.x-22, y = wall.map { $0.bottom-56 } ?? at.y - (garden ? 33 : 15)
+            let h: Double = wall == nil && !garden ? 31 : 50
             for i in stride(from: 0.0, to: 44, by: 4) { p.rect(x+i,y,2,1.5,"FFF4D6"); p.rect(x+i,y+h-1.5,2,1.5,"FFF4D6") }
             for i in stride(from: 0.0, to: h, by: 4) { p.rect(x,y+i,1.5,2,"FFF4D6"); p.rect(x+42.5,y+i,1.5,2,"FFF4D6") }
         }

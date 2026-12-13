@@ -30,14 +30,22 @@ struct ServicePlan {
 
     private(set) var visits = [Visit]()
     private(set) var stations = [Station]()
+    struct ActivityArrival {
+        let id: String
+        let start: Double
+        let path: [CGPoint]
+    }
+    private(set) var arrivals = [ActivityArrival]()
     let open: Bool
+    let activities: [FurnitureActivity]
 
     init(_ game: GameState, layout: CafeLayout, operating: Bool, weather: WeatherKind,
          neighbours: [CafeLocation.NeighbourTable] = []) {
         open = game.phase == .service && operating
+        let floor = ServiceFloor(game, layout, weather: weather)
+        activities = floor.activities
         guard game.phase != .service || operating else { return }
         let staff = game.staff.filter { !$0.resting }
-        let floor = ServiceFloor(game, layout)
         // If a dense layout cuts off the kitchen, run tray service from the front aisle.
         for (i, cat) in staff.enumerated() {
             let back = Tile(column: open ? i : 2 + i, row: 1)
@@ -46,6 +54,16 @@ struct ServicePlan {
         }
         guard open else { return }
 
+        for group in activities where group.sleeper == nil {
+            for (index, place) in group.places.enumerated() {
+                let tile = Tile(column: place.column, row: place.row)
+                guard let approach = tile.adjacent.first(where: { floor.fromDoor[$0] != nil }) else { continue }
+                let anchor = layout.anchor(column: tile.column, row: tile.row)
+                let seat = ServiceFloor.Seat(approach: approach, point: CGPoint(x: anchor.x, y: anchor.y + 8))
+                arrivals.append(.init(id: place.id, start: Double(group.kind.arrival) + Double(index) * 0.6,
+                                      path: floor.arrival(at: seat)))
+            }
+        }
         for batch in game.serviceBatches ?? [] {
             let wave = batch.tick / 8
             // Reserve a favourite table before the preceding group arrives.
@@ -98,7 +116,7 @@ struct ServicePlan {
     }
 }
 
-private extension CafeLayout.Tile {
+extension CafeLayout.Tile {
     var floorPoint: CGPoint { .init(x: CafeLayout.x(column) + 22, y: CafeLayout.y(row) + 23) }
     var adjacent: [Self] {
         [.init(column: column, row: row - 1), .init(column: column - 1, row: row),
@@ -106,11 +124,12 @@ private extension CafeLayout.Tile {
     }
 }
 
-private struct ServiceFloor {
+struct ServiceFloor {
     typealias Tile = CafeLayout.Tile
     struct Seat {
         let approach: Tile
         let point: CGPoint
+        var outdoors = false
     }
     struct Place {
         let tile: Tile?
@@ -124,7 +143,9 @@ private struct ServiceFloor {
     let pickup: Place
     static let door = Tile(column: 7, row: CafeLayout.doorRow)
 
-    init(_ game: GameState, _ layout: CafeLayout) {
+    let activities: [FurnitureActivity]
+
+    init(_ game: GameState, _ layout: CafeLayout, weather: WeatherKind) {
         var floor = layout.tiles.subtracting(layout.walls.keys)
         for piece in game.furniture where piece.item.category != .rugs {
             floor.remove(Tile(column: piece.column, row: piece.row))
@@ -138,8 +159,19 @@ private struct ServiceFloor {
                                           Seat(approach: counter, point: CGPoint(x: spot.x + 16, y: spot.y))],
                        windowDistance: .infinity, handoff: [Tile(column: 5, row: 5)])
 
-        let reserved = Set(game.readingNooks.map(\.id))
+        let groups = game.arrangements(weather: weather, reachable: Set(reached.keys))
+        activities = groups
+        let reserved = Set(game.readingNooks.map(\.id) + groups.flatMap(\.places).map(\.id))
         places = game.furniture.compactMap { piece -> Place? in
+            if piece.furnitureID == "garden-table" {
+                let tile = Tile(column: piece.column, row: piece.row)
+                guard CafeLayout.garden.contains(tile) else { return nil }
+                let at = CafeLayout.gardenAnchor(tile)
+                let seats = [-16.0, 16.0].map {
+                    Seat(approach: Self.door, point: CGPoint(x: at.x + $0, y: at.y + 8), outdoors: true)
+                }
+                return Place(tile: tile, seats: seats, windowDistance: .infinity, handoff: [Self.door])
+            }
             let table = piece.item.category == .tables
             guard (table || piece.item.category == .chairs), !reserved.contains(piece.id),
                   layout.contains(piece.column, piece.row), !layout.isWall(piece.column, piece.row) else { return nil }
@@ -192,7 +224,11 @@ private struct ServiceFloor {
     }
 
     func arrival(at seat: Seat) -> [CGPoint] {
-        [CGPoint(x: Self.door.floorPoint.x, y: 300)] + path(to: seat.approach, via: fromDoor) + [seat.point]
+        let step = CGPoint(x: Self.door.floorPoint.x, y: 302)
+        if seat.outdoors {
+            return [step, CGPoint(x: seat.point.x, y: step.y), seat.point]
+        }
+        return [step] + path(to: seat.approach, via: fromDoor) + [seat.point]
     }
 
     func delivery(from station: Tile, to place: Place, avoiding coworkers: [Tile]) -> [CGPoint] {
@@ -200,7 +236,14 @@ private struct ServiceFloor {
         for floor in [walkable.subtracting(coworkers), walkable] {
             let tree = Self.routes(from: station, on: floor)
             let paths = place.handoff.filter { tree[$0] != nil }.map { path(to: $0, via: tree) }
-            if let shortest = paths.min(by: { $0.count < $1.count }) { return shortest }
+            if let shortest = paths.min(by: { $0.count < $1.count }) {
+                if let tile = place.tile, CafeLayout.garden.contains(tile) {
+                    let at = CafeLayout.gardenAnchor(tile)
+                    return shortest + [CGPoint(x: Self.door.floorPoint.x, y: 302),
+                                       CGPoint(x: at.x, y: 302), CGPoint(x: at.x, y: at.y - 10)]
+                }
+                return shortest
+            }
         }
         return [station.floorPoint]
     }

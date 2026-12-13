@@ -1,0 +1,15 @@
+# Furniture activities
+
+Open Decorate → Ideas to see the arrangements, what is ready in this café and a shortcut to each piece. The seven new pieces are also under Items → Activities. Existing bookshelves, chairs, pastry cases and noticeboards work as they are. No furniture is added to a save. The brush, storage box and owned-piece picker work as before.
+
+* Put two chairs or stools on tiles touching a bookshelf, game table or fireplace. Diagonals count. Each needs a clear approach from the door. Lamplit nooks keep their seats first. Then the café fills complete arrangements back to front, left to right, with at most one group of each kind. A half-furnished group leaves its chairs free.
+* An upright piano brings a visiting player. A record player brings a listener. A bed fits one local friend already on paid rest. Beds never affect wages, energy recovery or eligibility for rest.
+* A window counter attaches to a marked window outside the kitchen. On rainy days a guest watches the drops. Expansion that removes the window returns the counter to storage.
+* One daily request rotates through the local menu, including disabled recipes. The noticeboard shows the player’s recipe name in Ideas and on placement. A pastry case tempts one browser to try an available pastry or dessert. Each sale uses the same stock, price ceiling, reputation, tips and recipe practice as a reader order. Unavailable dishes add no misses. The two optional receipts in DayReport, requestServed and pastrySold, are names only. Both sales are already in the totals.
+* Covered garden tables each add two ordinary dining seats. The two marked spots flank the front path on the plots reserved from expansion. They work in any weather and use the same orders, trays and staff as the rest of the room.
+
+## Integration
+
+GameState.activities(weather:) is the read-only arrangement query. ServiceFloor shares the door reachability map and reserves the same places before staging walk-ins. ServicePlan.activities and FurnitureActivity.isActive(in:operating:) describe each group, including host and participant piece IDs. ServiceFrame.activityWalks follows the existing service clock. The drawing and accessibility paths do not grant rewards. Only GameState.advance settles the optional sales at their arrival ticks. They stay out of service batches and neighbour slots. Existing saves derive activities from their current layout and clock without replaying earlier orders.
+
+Sound can observe piano and record arrivals by location, day and host ID, respecting pause and restore. This feature plays no audio. Events can use the arrangement query and exclude occupied seats before scheduling gatherings. Nothing occupies the story event slot. Creative tools can use CafeLayout.garden and layout.anchor for the two table positions. The garden surface and storefront are independent. Garden tables belong to the Activities category, so neighbours continue to reserve indoor tables. The Debug-only -activity-afternoon fixture is available only under -ui-testing.
