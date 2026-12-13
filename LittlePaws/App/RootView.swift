@@ -2,10 +2,10 @@ import SwiftUI
 import Combine
 
 enum GamePanel: String, CaseIterable, Identifiable {
-    case menu = "Menu", team = "Cats", pantry = "Pantry", decorate = "Decorate", journal = "Journal", places = "Places", manager = "Manager", settings = "Your café"
+    case menu = "Menu", team = "Cats", pantry = "Pantry", decorate = "Decorate", journal = "Journal", calendar = "Calendar", places = "Places", manager = "Manager", settings = "Your café"
     var id: String { rawValue }
     var icon: String {
-        switch self { case .menu: "cup.and.saucer"; case .team: "pawprint"; case .pantry: "shippingbox"; case .decorate: "lamp.table"; case .journal: "book.closed"; case .manager: "checklist"; case .places: "map"; case .settings: "house" }
+        switch self { case .menu: "cup.and.saucer"; case .team: "pawprint"; case .pantry: "shippingbox"; case .decorate: "lamp.table"; case .journal: "book.closed"; case .calendar: "calendar"; case .manager: "checklist"; case .places: "map"; case .settings: "house" }
     }
 }
 struct RootView: View {
@@ -73,7 +73,10 @@ private struct CafeView: View {
                 .ignoresSafeArea()
 
                 VStack(spacing: 8) {
-                    if store.game.phase != .review { header }
+                    if store.game.phase != .review {
+                        header
+                        CelebrationBanner(store: store) { panel = .calendar }.frame(maxWidth: .infinity, alignment: .leading)
+                    }
                     Spacer(minLength: 0)
                     if let tutorialTip {
                         FirstDayCard(tip: tutorialTip, skip: store.skipTutorial)
@@ -262,6 +265,7 @@ private struct CafeView: View {
                         case .pantry: PantryPanel(store:store)
                         case .decorate: DecorPanel(store:store) { proxy.scrollTo("panelTop", anchor: .top) }
                         case .journal: JournalPanel(store:store)
+                        case .calendar: CalendarPanel(store:store)
                         case .manager: ManagerPanel(store:store)
                         case .places: PlacesPanel(store:store)
                         case .settings: CafeSettingsPanel(store:store)
@@ -292,6 +296,7 @@ private struct CafeView: View {
                         let readers = store.game.readingNooks.count
                         Text(readers == 1 ? "A reader stayed all afternoon in your lamplit nook." : "\(readers) readers stayed all afternoon in your lamplit nooks.").font(.system(size:11,design:.rounded))
                     }
+                    CelebrationReviewNote(location: store.location)
                     if store.game.report.missed > 0 { Text("\(store.game.report.missed) orders couldn't be served. Check stock and prices tomorrow.").font(.system(size:11,design:.rounded)).multilineTextAlignment(.center) }
                     if store.game.report.grant > 0 { Text("The neighbourhood fund sent \(store.game.report.grant) coins to help you along.").font(.system(size:11,design:.rounded)) }
                     if store.neighborhood.locations.count > 1 {

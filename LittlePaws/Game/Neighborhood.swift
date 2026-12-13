@@ -36,6 +36,9 @@ struct CafeLocation: Identifiable, Codable, Sendable {
     var policy = ManagerPolicy()
     var managerReport: ManagerReport?
     var operating = false
+    var openingDay: Int?
+    var booking: CelebrationBooking?
+    var keepsakes: [CelebrationCard]?
     var regularVisits = 0
     var regularGiftGiven = false
     var regularName: String { id == "bookshop" ? "Pippin" : id == "garden" ? "Tansy" : "Hazel" }
@@ -155,7 +158,7 @@ struct Neighborhood: Codable, Sendable {
         }
         if garden { state.furniture.append(.init(furnitureID: "plant-small", column: 0, row: 3, look: .init(style: "fern", palette: "terracotta"))) }
         else { state.furniture.append(.init(furnitureID: "bookshelf", column: 0, row: 3, look: .init(style: "very-neat", palette: "walnut"))) }
-        locations.append(.init(id: id, state: state))
+        locations.append(.init(id: id, state: state, openingDay: state.day))
         locations[0].state.note("A new place to belong: \(site.name). Visit through Places whenever you like.")
         return nil
     }
@@ -289,6 +292,7 @@ struct Neighborhood: Codable, Sendable {
                 state.coins = coins
                 if locations[i].operating {
                     state.advance()
+                    locations[i].celebrate(in: &state)
                     if tick == 100 {
                         let regular = locations[i].regularName
                         let visits = locations[i].regularVisits
@@ -320,6 +324,7 @@ struct Neighborhood: Codable, Sendable {
         }
         phase = .preparation
         tick = 0
+        prepareCelebrations(season: season)
     }
     private mutating func awardMilestones() {
         for i in locations.indices where locations[i].state.report.served > 0 {

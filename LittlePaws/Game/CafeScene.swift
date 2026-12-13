@@ -185,6 +185,7 @@ struct CafeScene: View {
             let at = layout.anchor(column: placed.column, row: placed.row)
             p.furniture(placed.item,look:placed.look,at.x,at.y)
         }
+        if let plan = store.location.decorationsUp { p.celebrationGarland(plan.kind.theme, layout: layout, time: time) }
         // Autonomous team follows a gentle path along the reserved aisles.
         let moving = game.phase == .service && !store.paused && store.location.operating
         for entry in staffPositions(layout) {

@@ -184,6 +184,15 @@ struct GameState: Codable, Sendable {
         }
         stock.removeAll { $0.quantity <= 0 }
     }
+    /// Optional guest orders use the same stock, price limit and till as readers.
+    mutating func serveSpecial(_ id: String) -> String? {
+        guard phase == .service, let item = menu.first(where: { $0.id == id && $0.enabled }),
+              let recipe = Recipe.all.first(where: { $0.id == id }),
+              available(recipe) > 0, item.price <= recipe.price + 4 else { return nil }
+        sell(item, recipe: recipe)
+        stock.removeAll { $0.quantity <= 0 }
+        return item.name
+    }
     private mutating func sell(_ item: MenuItem, recipe: Recipe) {
         var premium = false
         for (ingredient, count) in recipe.ingredients {
