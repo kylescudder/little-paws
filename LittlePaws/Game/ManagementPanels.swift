@@ -126,13 +126,10 @@ struct PantryPanel: View {
 }
 struct JournalPanel: View {
     @Bindable var store: GameStore
+    let openScrapbook: (Neighbour) -> Void
     var body: some View {
         VStack(alignment:.leading,spacing:12) {
-            VStack(alignment: .leading, spacing: 5) {
-                Text("\(store.location.regularName), our regular").font(.system(size:18,weight:.bold,design:.serif))
-                Text("\(store.location.friendship) · \(store.location.regularVisits) lovely visits").font(.system(size:11,design:.rounded)).foregroundStyle(Color.moss)
-                Text(store.location.regularGiftGiven ? "A little drawing, a favourite seat, a place to belong." : "Keep welcoming your neighbours. Friendships grow a little every day.").font(.system(size:11,design:.rounded))
-            }
+            ScrapbookLink(store: store, open: openScrapbook)
             Text("A growing neighbourhood").font(.system(size:18,weight:.bold,design:.serif))
             Text("Level \(store.game.level) · \(store.game.reputation) goodwill").font(.system(size:12,weight:.bold,design:.rounded))
             ProgressView(value:Double(store.game.reputation%12),total:12).tint(Color.moss)
@@ -140,7 +137,11 @@ struct JournalPanel: View {
             if let event = store.game.event {
                 Text(event.title).font(.system(size:17,weight:.bold,design:.serif))
                 Text(event.body).font(.system(size:11,design:.rounded))
-                Button(event.action) { store.game.resolveEvent(); store.save() }.buttonStyle(CozyButtonStyle(accent:true))
+                Button(event.action) {
+                    if let id = event.neighbourID, let guest = Neighbour(rawValue: id) { openScrapbook(guest) }
+                    store.game.resolveEvent()
+                    store.save()
+                }.buttonStyle(CozyButtonStyle(accent:true))
             }
             ForEach(Array(store.game.journal.enumerated()),id:\.offset) { entry in
                 Text(entry.element).font(.system(size:12,design:.rounded)).lineSpacing(3)

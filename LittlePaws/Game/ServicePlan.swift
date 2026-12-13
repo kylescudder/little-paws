@@ -32,7 +32,8 @@ struct ServicePlan {
     private(set) var stations = [Station]()
     let open: Bool
 
-    init(_ game: GameState, layout: CafeLayout, operating: Bool, weather: WeatherKind) {
+    init(_ game: GameState, layout: CafeLayout, operating: Bool, weather: WeatherKind,
+         neighbours: [CafeLocation.NeighbourTable] = []) {
         open = game.phase == .service && operating
         guard game.phase != .service || operating else { return }
         let staff = game.staff.filter { !$0.resting }
@@ -47,7 +48,13 @@ struct ServicePlan {
 
         for batch in game.serviceBatches ?? [] {
             let wave = batch.tick / 8
-            var places = floor.places
+            // Reserve a favourite table before the preceding group arrives.
+            // Older visits must keep the same seat while they finish leaving.
+            var places = floor.places.filter { place in
+                !neighbours.contains { table in
+                    table.guest.arrival <= batch.tick + 8 && place.tile == Tile(column: table.column, row: table.row)
+                }
+            }
             if !places.isEmpty {
                 let split = (wave + game.day) % places.count
                 places = Array(places[split...] + places[..<split])
@@ -55,7 +62,9 @@ struct ServicePlan {
             }
             let role = batch.pastry ? "Baker" : "Barista"
             var team = stations.sorted { $0.cat.role == role && $1.cat.role != role }
-            var remaining = batch.served
+            let served = batch.served - (batch.neighbourServed == true ? 1 : 0)
+            let missed = batch.missed - (batch.neighbourServed == false ? 1 : 0)
+            var remaining = served
             var counterFree = true
             // One tray per worker, with two orders on a shared table. At high
             // throughput we show a sample of the batch, never speculative sales.
@@ -63,7 +72,7 @@ struct ServicePlan {
                 // On dry days a drink sometimes goes out to go. When the seats
                 // run out, the overflow collects from the counter instead.
                 let dry = weather != .rain && weather != .snow
-                let toGo = counterFree && dry && !batch.pastry && remaining == batch.served && (wave + game.day) % 3 == 0
+                let toGo = counterFree && dry && !batch.pastry && remaining == served && (wave + game.day) % 3 == 0
                 guard toGo || !places.isEmpty || counterFree else { break }
                 let worker = team.removeFirst()
                 let place = toGo || places.isEmpty ? floor.pickup : places.removeFirst()
@@ -73,16 +82,16 @@ struct ServicePlan {
                 let delivery = floor.delivery(from: worker.tile, to: place, avoiding: coworkers)
                 for i in 0..<(pair ? 2 : 1) {
                     let seat = place.seats[i]
-                    let index = batch.served - remaining
+                    let index = served - remaining
                     visits.append(Visit(batch: batch, index: index, table: place.tile, seat: seat.point,
                                         path: floor.arrival(at: seat), server: worker.cat.id,
                                         delivery: i == 0 ? delivery : [], paired: pair))
                     remaining -= 1
                 }
             }
-            if batch.missed > 0 {
+            if missed > 0 {
                 let seat = ServiceFloor.Seat(approach: Tile(column: 9, row: 5), point: Tile(column: 9, row: 5).floorPoint)
-                visits.append(Visit(batch: batch, index: batch.served, table: nil, seat: seat.point,
+                visits.append(Visit(batch: batch, index: served, table: nil, seat: seat.point,
                                     path: floor.arrival(at: seat), server: nil, delivery: [], paired: false))
             }
         }

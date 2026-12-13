@@ -34,6 +34,7 @@ import SwiftUI
                 store.neighborhood.locations[0].operating = true
                 store.paused = true
             }
+            store.prepareNeighbourJourney(arguments: ProcessInfo.processInfo.arguments)
             if ProcessInfo.processInfo.arguments.contains("-reading-nook-fixture") {
                 // Two comfy chairs beside the starting lamp, one far from any light.
                 store.game.furniture += [

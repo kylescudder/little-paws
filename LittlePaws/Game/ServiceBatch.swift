@@ -5,5 +5,7 @@ struct ServiceBatch: Codable, Equatable, Sendable {
     let recipeID: String?
     let served: Int
     let missed: Int
+    /// Nil for batches without a named guest, including older saves.
+    var neighbourServed: Bool?
     var pastry: Bool { recipeID.flatMap(Recipe.find).map { !$0.isDrink } ?? false }
 }

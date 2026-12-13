@@ -40,6 +40,7 @@ private struct CafeView: View {
     @Bindable var store: GameStore
     let returnToMenu: () -> Void
     @State private var panel: GamePanel?
+    @State private var scrapbook: Neighbour?
     @State private var camera = CafeCamera()
     @Environment(\.scenePhase) private var scenePhase
     private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
@@ -68,6 +69,7 @@ private struct CafeView: View {
                     case .menu: panel = .menu
                     case .team: panel = .team
                     case .pantry: panel = .pantry
+                    case .neighbour(let guest): scrapbook = guest
                     }
                 }
                 .ignoresSafeArea()
@@ -82,6 +84,7 @@ private struct CafeView: View {
                     }
                     if panel == nil && !isDecorating, let event = store.game.event {
                         Button {
+                            if let id = event.neighbourID { scrapbook = Neighbour(rawValue: id) }
                             store.game.resolveEvent()
                             store.save()
                         } label: {
@@ -119,8 +122,18 @@ private struct CafeView: View {
             .foregroundStyle(Color.ink)
             .font(.system(size: 13, design: .rounded))
             .overlay { if store.game.phase == .review { reportOverlay } }
+            .accessibilityHidden(scrapbook != nil)
+            .overlay {
+                if let scrapbook {
+                    FriendshipScrapbook(store: store, guest: scrapbook) { self.scrapbook = nil }
+                }
+            }
         }
-        .onReceive(timer) { _ in if scenePhase == .active { store.refreshCalendar(); store.tick() } }
+        .onReceive(timer) { _ in
+            guard scenePhase == .active else { return }
+            store.refreshCalendar()
+            if scrapbook == nil { store.tick() }
+        }
         .onChange(of: scenePhase) { _, phase in if phase != .active { store.paused = true; store.save() } else { store.refreshCalendar() } }
         .onChange(of: store.selectedFurniture) { _, selected in if selected != nil { panel = nil } }
         .onChange(of: store.removing) { _, removing in if removing { panel = nil } }
@@ -261,7 +274,7 @@ private struct CafeView: View {
                         case .team: StaffPanel(store:store)
                         case .pantry: PantryPanel(store:store)
                         case .decorate: DecorPanel(store:store) { proxy.scrollTo("panelTop", anchor: .top) }
-                        case .journal: JournalPanel(store:store)
+                        case .journal: JournalPanel(store:store) { scrapbook = $0 }
                         case .manager: ManagerPanel(store:store)
                         case .places: PlacesPanel(store:store)
                         case .settings: CafeSettingsPanel(store:store)

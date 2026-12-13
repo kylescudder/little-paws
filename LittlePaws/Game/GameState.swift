@@ -65,6 +65,7 @@ struct GameEvent: Codable, Sendable {
     var body: String
     var action: String
     var resolution: String? = nil
+    var neighbourID: String?
 }
 struct GameState: Codable, Sendable {
     static let dayLength = 300
@@ -152,8 +153,10 @@ struct GameState: Codable, Sendable {
         note("Day \(day): the door is open. Come in, get comfy.")
         return nil
     }
-    mutating func advance(_ seconds: Int = 1) {
-        guard phase == .service else { return }
+    @discardableResult
+    mutating func advance(_ seconds: Int = 1, usual: String? = nil) -> MenuItem? {
+        guard phase == .service else { return nil }
+        var firstSale: MenuItem?
         for _ in 0..<max(0, seconds) {
             guard phase == .service else { break }
             tick += 1
@@ -163,7 +166,7 @@ struct GameState: Codable, Sendable {
                     if staff[index].role == staff[index].favorite { staff[index].morale = min(100, staff[index].morale + 1) }
                 }
             }
-            if tick % 8 == 0 { serve() }
+            if tick % 8 == 0 { firstSale = serve(usual: usual) }
             for index in readingNooks.indices where tick == Self.readerArrival(index) || tick == Self.readerArrival(index) + Self.readerRefillDelay {
                 serveReader(index)
             }
@@ -173,34 +176,47 @@ struct GameState: Codable, Sendable {
             if tick == 130 { resolveEvent() }
             if tick >= Self.dayLength { close() }
         }
+        return firstSale
     }
-    private mutating func serve() {
+    private mutating func serve(usual: String?) -> MenuItem? {
         let enabled = orderRotation(menu.filter(\.enabled))
         let selection = enabled.isEmpty ? nil : enabled[(tick / 8 + day) % enabled.count]
         let before = report
+        var firstSale: MenuItem?
         defer {
-            // Keep two overlapping visits plus the previous frame at 4×.
+            // Keep the true totals. A named guest already has a portrait, so
+            // the service plan replays only the other orders in this batch.
             let batch = ServiceBatch(tick: tick, recipeID: selection?.id,
-                                     served: report.served - before.served, missed: report.missed - before.missed)
+                                     served: report.served - before.served, missed: report.missed - before.missed,
+                                     neighbourServed: usual == nil ? nil : firstSale != nil)
             serviceBatches = Array((serviceBatches ?? []).suffix(2)) + [batch]
         }
-        guard let item = selection else { report.missed += 1; return }
-        guard let recipe = Recipe.all.first(where: { $0.id == item.id }) else { return }
+        guard let standard = selection else { report.missed += 1; return nil }
+        let preferred = usual.flatMap { id in
+            enabled.first { item in
+                guard item.id == id, let recipe = Recipe.find(id) else { return false }
+                return item.price <= recipe.price + 4 && available(recipe) > 0
+            }
+        }
         let working = staff.filter { !$0.resting }
         let skill = working.reduce(0) { $0 + $1.skill }
         let tired = working.filter { $0.energy < 50 }.count
         let throughput = min(seats / 2, max(1, working.count + skill / 4 - tired))
         for order in 0..<max(1, throughput) {
-            guard available(recipe) > 0, !working.isEmpty else { report.missed += 1; continue }
+            let item = order == 0 ? preferred ?? standard : standard
+            guard let recipe = Recipe.find(item.id),
+                  available(recipe) > 0, !working.isEmpty else { report.missed += 1; continue }
             // Price affects demand; fair base prices serve every arriving customer.
             if item.price > recipe.price + 4 && (tick / 8 + order) % 2 == 0 { report.missed += 1; continue }
             sell(item, recipe: recipe)
+            if order == 0 { firstSale = item }
             // A guest who knows a learned pairing sometimes takes both. Same visit, one more plate.
             if (tick / 8 + order) % 2 == 1, let pair = pairingAddOn(for: recipe.id) {
                 sell(pair.item, recipe: pair.recipe, addOn: true)
             }
         }
         stock.removeAll { $0.quantity <= 0 }
+        return firstSale
     }
     private mutating func sell(_ item: MenuItem, recipe: Recipe, addOn: Bool = false) {
         var premium = false

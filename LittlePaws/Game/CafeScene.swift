@@ -1,6 +1,6 @@
 import SwiftUI
 
-enum CafeInteraction { case background, menu, team, pantry }
+enum CafeInteraction { case background, menu, team, pantry, neighbour(Neighbour) }
 
 struct CafeCamera: Equatable {
     var offset: CGSize = .zero
@@ -23,7 +23,8 @@ struct CafeScene: View {
     var body: some View {
         GeometryReader { geometry in
             let layout = CafeLayout(store.game)
-            let service = ServicePlan(store.game, layout: layout, operating: store.location.operating, weather: store.weather.kind)
+            let service = ServicePlan(store.game, layout: layout, operating: store.location.operating, weather: store.weather.kind,
+                                      neighbours: store.location.neighbourReservations)
             let bounds = layout.bounds
             let sceneWidth = bounds.width, sceneHeight = bounds.height
             let roomFill = max(geometry.size.width / sceneWidth, geometry.size.height / sceneHeight)
@@ -78,11 +79,14 @@ struct CafeScene: View {
             .accessibilityElement(children: .ignore)
             .accessibilityIdentifier("cafeFloor")
             .accessibilityActions {
+                ForEach(store.location.seatedNeighbours) { guest in
+                    Button("Visit \(guest.name)") { onRoomTap(.neighbour(guest)) }
+                }
                 Button("Manage menu") { onRoomTap(.menu) }
                 Button("Meet the cats") { onRoomTap(.team) }
                 Button("Check pantry") { onRoomTap(.pantry) }
             }
-            .accessibilityLabel("\(store.game.cafeName) café floor, \(store.game.seats) seats, \(store.game.furniture.count) decorations, \(store.game.readingNooks.count) reading \(store.game.readingNooks.count == 1 ? "nook" : "nooks"), \(store.season.rawValue), \(store.weather.kind.label) outside")
+            .accessibilityLabel("\(store.game.cafeName) café floor, \(store.game.seats) seats, \(store.game.furniture.count) decorations, \(store.game.readingNooks.count) reading \(store.game.readingNooks.count == 1 ? "nook" : "nooks"), \(store.season.rawValue), \(store.weather.kind.label) outside" + (store.location.seatedNeighbours.isEmpty ? "" : ", visiting " + store.location.seatedNeighbours.map(\.name).joined(separator: ", ")))
             .accessibilityValue(service.open ? service.frame(at: sceneTime(.now), reduced: motionIsReduced).description(menu: store.game.menu) : "")
             .accessibilityHint(store.restyling ? "Tap a piece in your café to restyle it" : store.removing ? "Tap a piece to store it" : store.selectedFurniture == nil ? "Drag to look around, pinch to zoom. Choose Decorate to arrange furniture" : "Tap an empty floor tile to place your furniture")
         }
@@ -92,6 +96,12 @@ struct CafeScene: View {
         return motionIsReduced ? 0 : date.timeIntervalSinceReferenceDate
     }
     private func interaction(at point: CGPoint, layout: CafeLayout, service: ServicePlan) -> CafeInteraction {
+        for table in store.location.neighbourTables {
+            let at = layout.anchor(column: table.column, row: table.row)
+            if CGRect(x: at.x - 21, y: at.y - (table.row == 4 ? 48 : 23), width: 42, height: 37).contains(point) {
+                return .neighbour(table.guest)
+            }
+        }
         for entry in service.frame(at: sceneTime(.now), reduced: motionIsReduced).staff {
             if CGRect(x: entry.point.x-16, y: entry.point.y-29, width: 32, height: 32).contains(point) { return .team }
         }
@@ -256,6 +266,10 @@ struct CafeScene: View {
             lighting.lightPool(lamp.x,lamp.y-lamp.glow+1,width:18,height:12,strength:0.32,color:"FFE7B0")
         }
         p.service(frame)
+        for table in store.location.neighbourTables {
+            let at = layout.anchor(column: table.column, row: table.row)
+            p.visit(table.guest, at: at, page: store.location.page(for: table.guest), day: game.day, front: table.row == 4)
+        }
         if store.isDecorating {
             for tile in layout.tiles where !game.isWalkway(tile.row) {
                 let y = layout.walls[tile].map { $0.bottom-32 } ?? 102+Double(tile.row)*31
