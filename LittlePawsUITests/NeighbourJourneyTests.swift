@@ -62,13 +62,14 @@ extension NeighbourJourneyTests {
         app.buttons["Service speed 2 times"].tap()
         let floor = app.otherElements["cafeFloor"]
         let arrival = expectation(for: NSPredicate(format: "label CONTAINS 'Hazel, Basil'"), evaluatedWith: floor)
-        wait(for: [arrival], timeout: 12)
+        wait(for: [arrival], timeout: 22)
         capture("first-day-tea")
         let frame = floor.frame
-        let scale = max(frame.width / 500, frame.height / 310)
+        let scale = frame.height / 310
+        let raise = max(0, frame.height / 2 + 145 * scale - frame.height + 72)
         // Basil takes the back right table in the starting layout.
         floor.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(
-            dx: frame.width / 2 + 22 * scale, dy: frame.height / 2 + 12 * scale
+            dx: frame.width / 2 + 22 * scale, dy: frame.height / 2 + 12 * scale - raise
         )).tap()
         XCTAssertTrue(app.staticTexts["Badger · retired conductor"].waitForExistence(timeout: 4))
         XCTAssertTrue(app.staticTexts["At the table · Garden tea"].exists)

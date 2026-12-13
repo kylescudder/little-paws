@@ -2,17 +2,80 @@ import XCTest
 @testable import AppUnderTest
 
 final class NeighbourTests: XCTestCase {
+    func testNoTableVisitLeavesStaffStationsFreeAndDoesNotReplayAMissedRegular() throws {
+        var world = Neighborhood()
+        world.activeGame.furniture.removeAll { $0.item.category == .tables }
+        world.activeGame.menu.removeAll { $0.id != "tea" }
+        world.activeGame.stock = [.init(ingredient: "tea", quantity: 3, expires: 2, quality: 1)]
+        XCTAssertNil(world.openDay())
+        world.advance(40)
+        let cafe = world.locations[0]
+        let game = cafe.state
+        XCTAssertEqual(game.report.served, 3)
+        XCTAssertEqual(game.report.missed, 2)
+        XCTAssertEqual(cafe.neighbourTables.count, 2)
+        let plan = ServicePlan(game, layout: CafeLayout(game), operating: true, weather: .clear,
+                               neighbours: cafe.neighbourReservations)
+        for table in cafe.neighbourTables {
+            XCTAssertFalse(plan.stations.contains { $0.tile == .init(column: table.column, row: table.row) })
+        }
+        XCTAssertTrue(plan.visits.filter { $0.batch.tick >= 32 }.isEmpty)
+        XCTAssertNil(cafe.page(for: .basil).lastOrder)
+    }
+
+    func testRegularsShareTheSameMasteryPairingAndSignatureRules() throws {
+        var world = Neighborhood()
+        world.activeGame.menu.append(.init(id: "cake", name: "Berry slice", price: 23))
+        world.activeGame.recipeBook = RecipeBook(practice: ["tea": 15, "cake": 15], signature: "tea")
+        XCTAssertNil(world.openDay())
+        world.advance(39)
+        let before = world.activeGame
+        world.advance(1)
+        let after = world.activeGame
+        XCTAssertEqual(world.locations[0].page(for: .basil).lastRecipe, "tea")
+        XCTAssertEqual(after.practice(of: "tea"), before.practice(of: "tea") + 1)
+        XCTAssertEqual(after.practice(of: "cake"), before.practice(of: "cake") + 1)
+        XCTAssertEqual(after.report.served, before.report.served + 2)
+        XCTAssertEqual(after.report.pairings, (before.report.pairings ?? 0) + 1)
+        XCTAssertEqual(after.report.revenue - before.report.revenue, 10 + 24 + 15)
+        XCTAssertEqual(after.reputation - before.reputation, 4)
+    }
+
+    func testRegularSalesDoNotReplayAsExtraGuestsOrOccupyTheSameTable() throws {
+        var world = Neighborhood()
+        XCTAssertNil(world.openDay())
+        world.advance(8)
+        XCTAssertEqual(world.coins, 918, "The opening pair still has tea")
+        world.advance(24)
+        world = try JSONDecoder().decode(Neighborhood.self, from: JSONEncoder().encode(world))
+        let cafe = world.locations[0]
+        let game = cafe.state
+        let plan = ServicePlan(game, layout: CafeLayout(game), operating: true, weather: .rain,
+                               neighbours: cafe.neighbourReservations)
+        let batch = try XCTUnwrap(game.serviceBatches?.last)
+        XCTAssertEqual(batch.served, 2)
+        XCTAssertEqual(cafe.page(for: .hazel).lastRecipe, "latte")
+        let walkIns = plan.visits.filter { $0.batch.tick == 32 }
+        XCTAssertEqual(walkIns.count, 1)
+        XCTAssertEqual(walkIns.first?.batch.recipeID, "tea")
+        XCTAssertFalse(plan.visits.contains { $0.batch.tick >= 24 && $0.table == .init(column: 2, row: 2) })
+        XCTAssertEqual(game.practice(of: "latte"), 3)
+        XCTAssertEqual(game.practice(of: "tea"), 3)
+    }
+
     func testHazelsUsualUsesAnExistingOrderAndThePlayersMenu() {
         var world = Neighborhood()
         world.activeGame.menu[0].name = "Mist over the mill"
         world.activeGame.menu[0].price = 17
         XCTAssertNil(world.openDay())
+        world.advance(24)
+        let before = world.activeGame
         world.advance(8)
         let cafe = world.locations[0]
-        XCTAssertEqual(cafe.state.report.served, 2)
-        XCTAssertEqual(cafe.state.report.revenue, 17 + 9)
-        XCTAssertEqual(cafe.state.quantity("beans"), 13)
-        XCTAssertEqual(cafe.state.quantity("tea"), 13)
+        XCTAssertEqual(cafe.state.report.served - before.report.served, 2)
+        XCTAssertEqual(cafe.state.report.revenue - before.report.revenue, 17 + 9)
+        XCTAssertEqual(cafe.state.quantity("beans"), before.quantity("beans") - 1)
+        XCTAssertEqual(cafe.state.quantity("tea"), before.quantity("tea") - 1)
         XCTAssertEqual(cafe.page(for: .hazel).lastOrder, "Mist over the mill")
         XCTAssertEqual(cafe.seatedNeighbours, [.hazel])
     }

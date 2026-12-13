@@ -35,12 +35,12 @@ enum Neighbour: String, CaseIterable, Identifiable, Sendable {
     }
     var arrival: Int {
         switch self {
-        case .hazel: 8
-        case .pippin, .basil: 16
-        case .tansy, .fern: 24
-        case .sable: 32
-        case .otters: 40
-        case .lark: 48
+        case .pippin: 16
+        case .tansy: 24
+        case .hazel: 32
+        case .basil, .otters: 40
+        case .fern, .sable: 48
+        case .lark: 56
         }
     }
     var usual: String {
@@ -231,12 +231,16 @@ extension CafeLocation {
         let row: Int
     }
 
-    /// Prefer a real table towards the favourite corner. Without enough tables
-    /// the guests can still meet at the counter, even in an empty room.
+    /// Prefer a real table towards the favourite corner. Without enough tables,
+    /// meet at the far end of the back aisle, clear of the six staff stations.
     var neighbourTables: [NeighbourTable] {
-        guard !seatedNeighbours.isEmpty else { return [] }
+        neighbourReservations.filter { state.tick >= $0.guest.arrival }
+    }
+
+    var neighbourReservations: [NeighbourTable] {
+        guard operating, state.phase == .service else { return [] }
         var free = state.furniture.filter { $0.item.category == .tables }
-        return seatedNeighbours.enumerated().map { index, guest in
+        return todaysNeighbours.enumerated().map { index, guest in
             let seat = page(for: guest).seat(for: guest)
             let left = seat == .frontLeft || seat == .backLeft
             let back = seat == .backLeft || seat == .backRight
@@ -244,7 +248,7 @@ extension CafeLocation {
                 let lhs = free[a], rhs = free[b]
                 if lhs.row == rhs.row { return left ? lhs.column < rhs.column : lhs.column > rhs.column }
                 return back ? lhs.row < rhs.row : lhs.row > rhs.row
-            }) else { return NeighbourTable(guest: guest, column: index, row: 1) }
+            }) else { return NeighbourTable(guest: guest, column: 8 + index, row: 1) }
             let table = free.remove(at: best)
             return NeighbourTable(guest: guest, column: table.column, row: table.row)
         }

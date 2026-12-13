@@ -54,6 +54,10 @@ struct DayReport: Codable, Sendable {
     var waste = 0
     var investments = 0
     var grant = 0
+    /// Mastery tips, already included in revenue. Missing in older saves.
+    var tips: Int?
+    /// Paired drinks and bites added to a guest's order, already included in revenue.
+    var pairings: Int?
     var profit: Int { revenue - wages - upkeep - supplies - investments }
 }
 struct GameEvent: Codable, Sendable {
@@ -77,7 +81,7 @@ struct GameState: Codable, Sendable {
     var wallpaper = "pinstripe.buttermilk"
     var staff = Array(CatStaff.candidates.prefix(2))
     var menu = Recipe.all.filter { $0.unlock == 1 }.map { MenuItem(id: $0.id, name: $0.name, price: $0.price) }
-    var stock = Ingredient.all.map { StockBatch(ingredient: $0.id, quantity: 14, expires: $0.shelfLife + 1, quality: 1) }
+    var stock = Ingredient.staples.map { StockBatch(ingredient: $0.id, quantity: 14, expires: $0.shelfLife + 1, quality: 1) }
     var deliveries: [Delivery] = []
     var furniture: [PlacedFurniture] = [
         .init(furnitureID: "wood-table", column: 2, row: 2, look: .init(style: "bistro", palette: "honey")),
@@ -106,6 +110,9 @@ struct GameState: Codable, Sendable {
     var wall: SurfaceFinish { WallStyle.resolve(wallpaper) }
     var owned: [String: Int] = [:]
     var report = DayReport(day: 1)
+    var serviceBatches: [ServiceBatch]?
+    /// Recipe practice, signature and daily special. Missing in saves from before the recipe book.
+    var recipeBook: RecipeBook?
     var history: [DayReport] = []
     var journal = ["A little café. A fresh beginning. Ollie and Freddie are ready to help."]
     var event: GameEvent?
@@ -172,33 +179,46 @@ struct GameState: Codable, Sendable {
         return firstSale
     }
     private mutating func serve(usual: String?) -> MenuItem? {
-        let enabled = menu.filter(\.enabled)
-        guard !enabled.isEmpty else { report.missed += 1; return nil }
-        let standard = enabled[(tick / 8 + day) % enabled.count]
-        // A neighbour takes one ordinary order slot. If their usual is unavailable,
-        // they browse today's menu under the same rules as everyone else.
-        let preferred = enabled.first { item in
-            guard item.id == usual, let recipe = Recipe.all.first(where: { $0.id == item.id }) else { return false }
-            return item.price <= recipe.price + 4 && available(recipe) > 0
-        }
+        let enabled = orderRotation(menu.filter(\.enabled))
+        let selection = enabled.isEmpty ? nil : enabled[(tick / 8 + day) % enabled.count]
+        let before = report
         var firstSale: MenuItem?
+        defer {
+            // Keep the true totals. A named guest already has a portrait, so
+            // the service plan replays only the other orders in this batch.
+            let batch = ServiceBatch(tick: tick, recipeID: selection?.id,
+                                     served: report.served - before.served, missed: report.missed - before.missed,
+                                     neighbourServed: usual == nil ? nil : firstSale != nil)
+            serviceBatches = Array((serviceBatches ?? []).suffix(2)) + [batch]
+        }
+        guard let standard = selection else { report.missed += 1; return nil }
+        let preferred = usual.flatMap { id in
+            enabled.first { item in
+                guard item.id == id, let recipe = Recipe.find(id) else { return false }
+                return item.price <= recipe.price + 4 && available(recipe) > 0
+            }
+        }
         let working = staff.filter { !$0.resting }
         let skill = working.reduce(0) { $0 + $1.skill }
         let tired = working.filter { $0.energy < 50 }.count
         let throughput = min(seats / 2, max(1, working.count + skill / 4 - tired))
         for order in 0..<max(1, throughput) {
             let item = order == 0 ? preferred ?? standard : standard
-            guard let recipe = Recipe.all.first(where: { $0.id == item.id }),
+            guard let recipe = Recipe.find(item.id),
                   available(recipe) > 0, !working.isEmpty else { report.missed += 1; continue }
             // Price affects demand; fair base prices serve every arriving customer.
             if item.price > recipe.price + 4 && (tick / 8 + order) % 2 == 0 { report.missed += 1; continue }
             sell(item, recipe: recipe)
             if order == 0 { firstSale = item }
+            // A guest who knows a learned pairing sometimes takes both. Same visit, one more plate.
+            if (tick / 8 + order) % 2 == 1, let pair = pairingAddOn(for: recipe.id) {
+                sell(pair.item, recipe: pair.recipe, addOn: true)
+            }
         }
         stock.removeAll { $0.quantity <= 0 }
         return firstSale
     }
-    private mutating func sell(_ item: MenuItem, recipe: Recipe) {
+    private mutating func sell(_ item: MenuItem, recipe: Recipe, addOn: Bool = false) {
         var premium = false
         for (ingredient, count) in recipe.ingredients {
             var remaining = count
@@ -210,17 +230,18 @@ struct GameState: Codable, Sendable {
                 remaining -= used
             }
         }
-        coins += item.price
-        report.revenue += item.price
-        report.served += 1
-        reputation += premium ? 2 : 1
+        let signature = signatureDish == recipe.id
+        let tip = practise(recipe.id)
+        coins += item.price + tip
+        report.revenue += item.price + tip
+        if tip > 0 { report.tips = (report.tips ?? 0) + tip }
+        if addOn { report.pairings = (report.pairings ?? 0) + 1 } else { report.served += 1 }
+        reputation += (premium ? 2 : 1) + (signature ? 1 : 0)
     }
     /// Readers settle in with a warm drink and order one refill. With nothing warm in stock or
     /// fairly priced, they simply keep reading; a quiet nook is never a missed order.
     private mutating func serveReader(_ index: Int) {
-        let preferences = ["cocoa", "latte", "tea"]
-        for offset in preferences.indices {
-            let id = preferences[(index + offset) % preferences.count]
+        for id in readerPreferences(index) {
             guard let item = menu.first(where: { $0.id == id && $0.enabled }),
                   let recipe = Recipe.all.first(where: { $0.id == id }),
                   available(recipe) > 0, item.price <= recipe.price + 4 else { continue }
@@ -239,6 +260,7 @@ struct GameState: Codable, Sendable {
     mutating func close() {
         guard phase == .service else { return }
         resolveEvent()
+        serviceBatches = nil
         phase = .review
         report.wages = payroll
         report.upkeep = 16
@@ -256,7 +278,7 @@ struct GameState: Codable, Sendable {
         if readers > 0 { note(readers == 1 ? "A reader lost the afternoon to a good book by lamplight." : "\(readers) readers lost the afternoon to good books by lamplight.") }
         note("Day \(day): \(report.served) happy visits, \(report.revenue) coins earned. Every cat has been paid.")
     }
-    mutating func nextDay() {
+    mutating func nextDay(season: CafeSeason? = nil) {
         guard phase == .review else { return }
         day += 1
         var waste = 0
@@ -275,10 +297,8 @@ struct GameState: Codable, Sendable {
         }
         deliveries.removeAll { $0.arrival <= day }
         for index in staff.indices { staff[index].energy = min(100, staff[index].energy + 25) }
-        for recipe in Recipe.all where recipe.unlock <= level && !menu.contains(where: { $0.id == recipe.id }) {
-            menu.append(.init(id: recipe.id, name: recipe.name, price: recipe.price))
-            note("New recipe: \(recipe.name). A new reason to gather.")
-        }
+        discoverRecipes()
+        chooseSpecial(season: season)
         tick = 0
         phase = .preparation
         report = DayReport(day: day)

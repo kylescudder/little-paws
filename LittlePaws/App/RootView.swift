@@ -298,6 +298,7 @@ private struct CafeView: View {
                         reportMetric("Upkeep",store.game.report.upkeep)
                         reportMetric("Supplies",store.game.report.supplies)
                     }
+                    if let note = RecipeReportNote(report: store.game.report).text { Text(note).font(.system(size:11,design:.rounded)).foregroundStyle(Color.moss) }
                     if store.game.report.investments > 0 { Text("Furniture & training: \(store.game.report.investments) coins").font(.system(size:11,design:.rounded)) }
                     Text("Day balance: \(store.game.report.profit >= 0 ? "+" : "")\(store.game.report.profit) coins")
                         .font(.system(size:13,weight:.bold,design:.rounded))
