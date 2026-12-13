@@ -5,7 +5,7 @@ import Foundation
 // same way: a pattern, then a colourway. Hex colours are authored for the pixel painter.
 
 enum DecorCategory: String, CaseIterable, Codable, Sendable {
-    case shelves = "Shelves", tables = "Tables", chairs = "Chairs", lamps = "Lamps", plants = "Plants", art = "Wall art", counters = "Counters", rugs = "Rugs", boards = "Menu boards"
+    case shelves = "Shelves", tables = "Tables", chairs = "Chairs", lamps = "Lamps", plants = "Plants", art = "Wall art", counters = "Counters", rugs = "Rugs", boards = "Menu boards", activities = "Activities"
 }
 struct DecorStyle: Identifiable, Hashable, Sendable {
     var id: String
@@ -202,7 +202,7 @@ extension Furniture {
         .init(id: "noticeboard", name: "Noticeboard", category: .boards, price: 25, styleLabel: "Pinned up", styles: styles([
             ("notes", "Notes"), ("postcards", "Postcards"), ("photos", "Photos")
         ]), paletteLabel: "Frame", palettes: DecorPalettes.frames)
-    ]
+    ] + activityPieces
 }
 
 // MARK: Floors and walls

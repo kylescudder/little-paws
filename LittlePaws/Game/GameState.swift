@@ -58,6 +58,9 @@ struct DayReport: Codable, Sendable {
     var tips: Int?
     /// Paired drinks and bites added to a guest's order, already included in revenue.
     var pairings: Int?
+    /// Receipts for optional furniture visits, already included in served and revenue.
+    var requestServed: String?
+    var pastrySold: String?
     var profit: Int { revenue - wages - upkeep - supplies - investments }
 }
 struct GameEvent: Codable, Sendable {
@@ -170,6 +173,9 @@ struct GameState: Codable, Sendable {
             for index in readingNooks.indices where tick == Self.readerArrival(index) || tick == Self.readerArrival(index) + Self.readerRefillDelay {
                 serveReader(index)
             }
+            if tick == FurnitureActivity.Kind.request.arrival || tick == FurnitureActivity.Kind.pastry.arrival {
+                serveFurnitureVisit()
+            }
             if tick == 100 {
                 event = .init(title: "A little kindness", body: "A friend spots a neighbour sheltering from the rain. There is room for one more cup.", action: "Offer a warm welcome")
             }
@@ -241,14 +247,20 @@ struct GameState: Codable, Sendable {
     /// Readers settle in with a warm drink and order one refill. With nothing warm in stock or
     /// fairly priced, they simply keep reading; a quiet nook is never a missed order.
     private mutating func serveReader(_ index: Int) {
-        for id in readerPreferences(index) {
+        _ = serveOptionalOrder(readerPreferences(index))
+    }
+
+    mutating func serveOptionalOrder(_ preferences: [String]) -> MenuItem? {
+        guard staff.contains(where: { !$0.resting }) else { return nil }
+        for id in preferences {
             guard let item = menu.first(where: { $0.id == id && $0.enabled }),
                   let recipe = Recipe.all.first(where: { $0.id == id }),
                   available(recipe) > 0, item.price <= recipe.price + 4 else { continue }
             sell(item, recipe: recipe)
             stock.removeAll { $0.quantity <= 0 }
-            return
+            return item
         }
+        return nil
     }
     mutating func resolveEvent() {
         guard event != nil else { return }
@@ -347,13 +359,17 @@ struct GameState: Codable, Sendable {
     }
     mutating func place(_ id: String, look: FurnitureLook? = nil, column: Int, row: Int) -> String? {
         guard phase == .preparation else { return "Decorate before opening." }
-        guard contains(column: column, row: row) else { return "Choose a spot inside the café." }
+        if id == "garden-table" {
+            guard CafeLayout.garden.contains(.init(column: column, row: row)) else { return "Choose a parasol spot beside the front steps." }
+        } else if !contains(column: column, row: row) { return "Choose a spot inside the café." }
         guard owned[id, default: 0] > 0 else { return "Choose a piece from your collection first." }
         guard !furniture.contains(where: { $0.column == column && $0.row == row }) else { return "That spot is occupied. Store the existing piece first." }
         // Leave a clear corridor along the front of the café and behind the counter.
         guard !isWalkway(row) else { return "Keep this walkway clear for your cats." }
         let item = Furniture.find(id)
-        if item.category == .art || item.category == .boards {
+        if id == "window-counter" {
+            guard CafeLayout(self).hasWindow(column, row) else { return "Choose a marked window away from the kitchen." }
+        } else if item.category == .art || item.category == .boards {
             guard isWallTile(column: column, row: row) else { return "Wall pieces belong on the back wall." }
         } else {
             guard !isWallTile(column: column, row: row) else { return "Choose a spot on the café floor." }
@@ -383,6 +399,13 @@ struct GameState: Codable, Sendable {
                 owned[piece.furnitureID, default: 0] += 1
                 furniture.remove(at: index)
             } else { furniture[index].row = row }
+        }
+        if furniture.contains(where: { $0.furnitureID == "window-counter" }) {
+            let layout = CafeLayout(self)
+            for piece in furniture where piece.furnitureID == "window-counter" && !layout.hasWindow(piece.column, piece.row) {
+                storeFurniture(piece.id)
+                note("The builders put a window counter in storage when its window moved.")
+            }
         }
         note("The builders knocked through for a new corner \(CafeRoom.describe(plot)). \(cafeName) has more floor to fill.")
         return nil
