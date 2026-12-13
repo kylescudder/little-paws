@@ -1,0 +1,17 @@
+# Friendship scrapbook
+
+Open Journal → Friendship scrapbook or tap a named guest at a table. The book holds the service clock while you read. Closing it preserves the chosen speed and pause state. Empty pages show where to meet a neighbour. The envelope marks a question that can wait indefinitely.
+
+Hazel, Pippin and Tansy are the residents of the original café, reading café and tearoom respectively. One other party visits the original café each day, cycling through Basil, Fern, Sable, Dot and Fig together, then Lark. Each takes one regular order slot. If their usual is disabled, locked, unavailable or expensive, they try the ordinary order for that slot. A missed order carries no friendship penalty. As before, one visit counts at closing for each guest of an operating café with at least one sale.
+
+The second completed visit leaves a question. Either reply starts a project. The next visit brings news and the neighbour changes their favourite seat on return. A keepsake goes into that café’s storage after a further visit, from visit five for residents or four for the other guests. These are ordinary pieces that can be styled freely. Residents still give their original gallery trio on visit three. No reply, gift placement or purchase is needed to run the café.
+
+After meeting a neighbour, sign a free birthday card whenever you like. The cats give it to them on their next birthday visit. It waits through closures. The book remembers the most recent birthday and card, while the permanent story entries stay separate from the rolling café journal.
+
+## Integration
+
+- `Neighbour` has stable save IDs, café assignments, recipe IDs, service ticks and birthday data. `birthdays` holds one entry per animal, including separate entries for Dot and Fig. The local projection uses a repeating 30-service-day cycle aligned with the five-day rota. A shared calendar can consume these records and replace the day projection in `birthday(on:)` and the book together. No wall-clock scheduling is involved.
+- `CafeLocation.todaysNeighbours`, `seatedNeighbours` and `neighbourTables` supply identities and placement. `CafeScene` skips overlapping generic customers and uses the same PixelPainter portraits as the book. A movement system can take over the table anchors and hit testing. No chairs, nooks or activity reservations are claimed.
+- `Neighborhood.advance` supplies the usual to `GameState.advance` for a single arrival tick. The returned first sale records the actual recipe and player-written name. The existing tick-100 event carries an optional neighbour ID and keeps the standard automatic resolution. The question remains independent of that event. `finishVisits` runs once at close alongside the existing milestones, including for manager-operated locations.
+- `CafeLocation.scrapbook` and `GameEvent.neighbourID` are optional version-2 additions. The resident’s legacy visit count and gallery flag remain authoritative. Loading a save never grants a gift, edits the room or invents dated memories. The story's finished flag prevents a replay even when a gift has been placed. `Neighborhood.answer` and `signCard` target the guest’s own location through `GameStore.manage`.
+- `RootView` owns the temporary book overlay, clock guard and event routing. `JournalPanel` provides the persistent entry point. The Debug-only `-neighbour-visit` and `-neighbour-keepsake` fixtures run under `-ui-testing` using the existing isolated save. No new build target, network service or dependency is needed.

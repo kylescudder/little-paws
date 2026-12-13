@@ -61,6 +61,7 @@ struct GameEvent: Codable, Sendable {
     var body: String
     var action: String
     var resolution: String? = nil
+    var neighbourID: String?
 }
 struct GameState: Codable, Sendable {
     static let dayLength = 300
@@ -145,8 +146,10 @@ struct GameState: Codable, Sendable {
         note("Day \(day): the door is open. Come in, get comfy.")
         return nil
     }
-    mutating func advance(_ seconds: Int = 1) {
-        guard phase == .service else { return }
+    @discardableResult
+    mutating func advance(_ seconds: Int = 1, usual: String? = nil) -> MenuItem? {
+        guard phase == .service else { return nil }
+        var firstSale: MenuItem?
         for _ in 0..<max(0, seconds) {
             guard phase == .service else { break }
             tick += 1
@@ -156,7 +159,7 @@ struct GameState: Codable, Sendable {
                     if staff[index].role == staff[index].favorite { staff[index].morale = min(100, staff[index].morale + 1) }
                 }
             }
-            if tick % 8 == 0 { serve() }
+            if tick % 8 == 0 { firstSale = serve(usual: usual) }
             for index in readingNooks.indices where tick == Self.readerArrival(index) || tick == Self.readerArrival(index) + Self.readerRefillDelay {
                 serveReader(index)
             }
@@ -166,23 +169,34 @@ struct GameState: Codable, Sendable {
             if tick == 130 { resolveEvent() }
             if tick >= Self.dayLength { close() }
         }
+        return firstSale
     }
-    private mutating func serve() {
+    private mutating func serve(usual: String?) -> MenuItem? {
         let enabled = menu.filter(\.enabled)
-        guard !enabled.isEmpty else { report.missed += 1; return }
-        let item = enabled[(tick / 8 + day) % enabled.count]
-        guard let recipe = Recipe.all.first(where: { $0.id == item.id }) else { return }
+        guard !enabled.isEmpty else { report.missed += 1; return nil }
+        let standard = enabled[(tick / 8 + day) % enabled.count]
+        // A neighbour takes one ordinary order slot. If their usual is unavailable,
+        // they browse today's menu under the same rules as everyone else.
+        let preferred = enabled.first { item in
+            guard item.id == usual, let recipe = Recipe.all.first(where: { $0.id == item.id }) else { return false }
+            return item.price <= recipe.price + 4 && available(recipe) > 0
+        }
+        var firstSale: MenuItem?
         let working = staff.filter { !$0.resting }
         let skill = working.reduce(0) { $0 + $1.skill }
         let tired = working.filter { $0.energy < 50 }.count
         let throughput = min(seats / 2, max(1, working.count + skill / 4 - tired))
         for order in 0..<max(1, throughput) {
-            guard available(recipe) > 0, !working.isEmpty else { report.missed += 1; continue }
+            let item = order == 0 ? preferred ?? standard : standard
+            guard let recipe = Recipe.all.first(where: { $0.id == item.id }),
+                  available(recipe) > 0, !working.isEmpty else { report.missed += 1; continue }
             // Price affects demand; fair base prices serve every arriving customer.
             if item.price > recipe.price + 4 && (tick / 8 + order) % 2 == 0 { report.missed += 1; continue }
             sell(item, recipe: recipe)
+            if order == 0 { firstSale = item }
         }
         stock.removeAll { $0.quantity <= 0 }
+        return firstSale
     }
     private mutating func sell(_ item: MenuItem, recipe: Recipe) {
         var premium = false

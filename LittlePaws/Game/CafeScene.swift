@@ -1,6 +1,6 @@
 import SwiftUI
 
-enum CafeInteraction { case background, menu, team, pantry }
+enum CafeInteraction { case background, menu, team, pantry, neighbour(Neighbour) }
 
 struct CafeCamera: Equatable {
     var offset: CGSize = .zero
@@ -70,11 +70,14 @@ struct CafeScene: View {
             .accessibilityElement(children: .ignore)
             .accessibilityIdentifier("cafeFloor")
             .accessibilityActions {
+                ForEach(store.location.seatedNeighbours) { guest in
+                    Button("Visit \(guest.name)") { onRoomTap(.neighbour(guest)) }
+                }
                 Button("Manage menu") { onRoomTap(.menu) }
                 Button("Meet the cats") { onRoomTap(.team) }
                 Button("Check pantry") { onRoomTap(.pantry) }
             }
-            .accessibilityLabel("\(store.game.cafeName) café floor, \(store.game.seats) seats, \(store.game.furniture.count) decorations, \(store.game.readingNooks.count) reading \(store.game.readingNooks.count == 1 ? "nook" : "nooks"), \(store.season.rawValue), \(store.weather.kind.label) outside")
+            .accessibilityLabel("\(store.game.cafeName) café floor, \(store.game.seats) seats, \(store.game.furniture.count) decorations, \(store.game.readingNooks.count) reading \(store.game.readingNooks.count == 1 ? "nook" : "nooks"), \(store.season.rawValue), \(store.weather.kind.label) outside" + (store.location.seatedNeighbours.isEmpty ? "" : ", visiting " + store.location.seatedNeighbours.map(\.name).joined(separator: ", ")))
             .accessibilityHint(store.restyling ? "Tap a piece in your café to restyle it" : store.removing ? "Tap a piece to store it" : store.selectedFurniture == nil ? "Drag to look around, pinch to zoom. Choose Decorate to arrange furniture" : "Tap an empty floor tile to place your furniture")
         }
     }
@@ -89,6 +92,12 @@ struct CafeScene: View {
         }
     }
     private func interaction(at point: CGPoint, layout: CafeLayout) -> CafeInteraction {
+        for table in store.location.neighbourTables {
+            let at = layout.anchor(column: table.column, row: table.row)
+            if CGRect(x: at.x - 21, y: at.y - (table.row == 4 ? 48 : 23), width: 42, height: 37).contains(point) {
+                return .neighbour(table.guest)
+            }
+        }
         for entry in staffPositions(layout) {
             if CGRect(x: entry.x-3, y: entry.y-3, width: 32, height: 32).contains(point) { return .team }
         }
@@ -191,12 +200,19 @@ struct CafeScene: View {
             p.cat(entry.x,entry.y,color:entry.cat.color,accessory:entry.cat.accessory,step:moving ? Int(time*3) : 0,appearance:entry.cat.appearance)
         }
         if (game.phase == .service && store.location.operating) || (game.phase == .review && game.report.served > 0) {
+            let neighbours = store.location.neighbourTables
             let customerColors = ["A3A0A1","D8B988","9F8773","E0D2B7"]
             for i in 0..<min(4,max(1,game.report.served/3)) {
                 let x = i%2 == 0 ? 118.0 : 250.0
                 let y = i<2 ? 159.0 : 222.0
+                if neighbours.contains(where: { $0.column == (i % 2 == 0 ? 2 : 5) && $0.row == (i < 2 ? 2 : 4) }) { continue }
                 p.cat(x,y,color:customerColors[i],accessory:"None",scale:0.8)
                 if i == 0 && game.phase == .service { p.text("♥",x+10,y-5,size:11,color:"B97B78") }
+            }
+            for table in neighbours {
+                let at = layout.anchor(column: table.column, row: table.row)
+                let guest = table.guest
+                p.visit(guest, at: at, page: store.location.page(for: guest), day: game.day, front: table.row == 4)
             }
         }
         // Readers sink into lamplit comfy chairs; in the morning an open book keeps their place.

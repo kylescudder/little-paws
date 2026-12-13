@@ -36,9 +36,10 @@ struct CafeLocation: Identifiable, Codable, Sendable {
     var policy = ManagerPolicy()
     var managerReport: ManagerReport?
     var operating = false
+    var scrapbook: [String: FriendshipPage]?
     var regularVisits = 0
     var regularGiftGiven = false
-    var regularName: String { id == "bookshop" ? "Pippin" : id == "garden" ? "Tansy" : "Hazel" }
+    var regularName: String { resident.name }
     var friendship: String { ["A new face", "A familiar smile", "A favourite table", "Part of the family"][min(3,regularVisits)] }
     var managerName: String? { state.staff.first { $0.id == managerID }?.name }
 }
@@ -288,13 +289,8 @@ struct Neighborhood: Codable, Sendable {
                 var state = locations[i].state
                 state.coins = coins
                 if locations[i].operating {
-                    state.advance()
-                    if tick == 100 {
-                        let regular = locations[i].regularName
-                        let visits = locations[i].regularVisits
-                        let story = visits == 0 ? "\(regular) peeks through the door. ‘This looks like somewhere I could belong.’" : visits == 1 ? "\(regular) is back with a book and a shy wave. ‘The usual, if you remember?’" : visits == 2 ? "\(regular) has brought a little drawing of the café. ‘I made this for you.’" : "\(regular) settles into a favourite corner. ‘It feels like home in here.’"
-                        state.event = .init(title: "\(regular)'s little visit", body: story, action: "Save a favourite seat", resolution: "\(regular) found a favourite seat and another reason to come back.")
-                    }
+                    locations[i].serveNeighbours(at: tick, state: &state)
+                    if tick == 100 { state.event = locations[i].neighbourEvent }
                 }
                 else {
                     state.tick = tick
@@ -322,14 +318,7 @@ struct Neighborhood: Codable, Sendable {
         tick = 0
     }
     private mutating func awardMilestones() {
-        for i in locations.indices where locations[i].state.report.served > 0 {
-            locations[i].regularVisits += 1
-            if locations[i].regularVisits >= 3 && !locations[i].regularGiftGiven {
-                locations[i].regularGiftGiven = true
-                locations[i].state.owned["gallery-trio", default: 0] += 1
-                locations[i].state.note("\(locations[i].regularName) brought a framed drawing for your walls. Find it in your owned wall art. You're part of their story now.")
-            }
-        }
+        for i in locations.indices { locations[i].finishVisits() }
         let goals: [(String,Bool,Int,String)] = [
             ("first-week",locations[0].state.day >= 7,150,"One whole week of warm welcomes. The neighbours left 150 coins and a thank-you card."),
             ("three-cafes",locations.count == 3,250,"Three little places to belong. The neighbourhood celebrates with 250 coins for your next creative idea."),
