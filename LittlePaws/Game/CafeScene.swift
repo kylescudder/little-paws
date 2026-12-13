@@ -23,9 +23,14 @@ struct CafeScene: View {
     var body: some View {
         GeometryReader { geometry in
             let layout = CafeLayout(store.game)
+            let service = ServicePlan(store.game, layout: layout, operating: store.location.operating, weather: store.weather.kind)
             let bounds = layout.bounds
             let sceneWidth = bounds.width, sceneHeight = bounds.height
-            let fill = max(geometry.size.width / sceneWidth, geometry.size.height / sceneHeight)
+            let roomFill = max(geometry.size.width / sceneWidth, geometry.size.height / sceneHeight)
+            // Keep the door and the front tables above the dock while watching service.
+            let fill = service.open ? min(roomFill, geometry.size.height / 310) : roomFill
+            let doorstep = geometry.size.height / 2 + (300 - bounds.midY) * fill
+            let raise = service.open ? max(0, doorstep - geometry.size.height + 72) : 0
             // A bigger café can be pinched out far enough to see the whole room at once.
             let minZoom = min(0.85, min(geometry.size.width / sceneWidth, geometry.size.height / sceneHeight) / fill)
             let scale = fill * camera.zoom * magnification
@@ -34,15 +39,18 @@ struct CafeScene: View {
             let panY = max(geometry.size.height * 0.5, (sceneHeight * fill - geometry.size.height) / 2 + geometry.size.height * 0.25)
             let origin = CGPoint(
                 x: (geometry.size.width-sceneWidth*scale)/2 + camera.offset.width + drag.width,
-                y: (geometry.size.height-sceneHeight*scale)/2 + camera.offset.height + drag.height
+                y: (geometry.size.height-sceneHeight*scale)/2 - raise + camera.offset.height + drag.height
             )
-            TimelineView(.animation(minimumInterval: 0.25, paused: motionIsReduced || (store.paused && store.game.phase == .service))) { timeline in
+            TimelineView(.animation(minimumInterval: service.open ? 1.0/12 : 0.25,
+                                    paused: motionIsReduced || (store.paused && store.game.phase == .service))) { timeline in
+                let time = sceneTime(timeline.date)
+                let frame = service.frame(at: time, reduced: motionIsReduced)
                 Canvas { context, _ in
                     var ctx = context
                     ctx.translateBy(x: origin.x, y: origin.y)
                     ctx.scaleBy(x: scale, y: scale)
                     ctx.translateBy(x: -bounds.minX, y: -bounds.minY)
-                    draw(PixelPainter(context: ctx), layout: layout, time: motionIsReduced || (store.paused && store.game.phase == .service) ? 0 : timeline.date.timeIntervalSinceReferenceDate)
+                    draw(PixelPainter(context: ctx), layout: layout, time: motionIsReduced ? 0 : time, frame: frame)
                 }
             }
             .background(Color(hex: "C2CCA5"))
@@ -52,7 +60,7 @@ struct CafeScene: View {
                 let scenePoint = CGPoint(x: (point.x-origin.x)/scale + bounds.minX, y: (point.y-origin.y)/scale + bounds.minY)
                 if store.isDecorating {
                     if let tile = layout.tile(at: scenePoint) { store.place(column: tile.column, row: tile.row) }
-                } else { onRoomTap(interaction(at: scenePoint, layout: layout)) }
+                } else { onRoomTap(interaction(at: scenePoint, layout: layout, service: service)) }
             }
             .simultaneousGesture(
                 DragGesture(minimumDistance: 10)
@@ -75,22 +83,17 @@ struct CafeScene: View {
                 Button("Check pantry") { onRoomTap(.pantry) }
             }
             .accessibilityLabel("\(store.game.cafeName) café floor, \(store.game.seats) seats, \(store.game.furniture.count) decorations, \(store.game.readingNooks.count) reading \(store.game.readingNooks.count == 1 ? "nook" : "nooks"), \(store.season.rawValue), \(store.weather.kind.label) outside")
+            .accessibilityValue(service.open ? service.frame(at: sceneTime(.now), reduced: motionIsReduced).description(menu: store.game.menu) : "")
             .accessibilityHint(store.restyling ? "Tap a piece in your café to restyle it" : store.removing ? "Tap a piece to store it" : store.selectedFurniture == nil ? "Drag to look around, pinch to zoom. Choose Decorate to arrange furniture" : "Tap an empty floor tile to place your furniture")
         }
     }
-    private func staffPositions(_ layout: CafeLayout) -> [(cat: CatStaff, x: Double, y: Double)] {
-        let game = store.game
-        let moving = game.phase == .service && !store.paused && store.location.operating
-        return game.staff.filter { !$0.resting }.enumerated().map { index, cat in
-            // A longer aisle gives the team further to walk.
-            let span = layout.aisleEnd(row: index%2 == 0 ? 1 : 5) - 116
-            let progress = moving ? (Double(game.tick)*0.7+Double(index*62)).truncatingRemainder(dividingBy:span*2) : Double(index*70).truncatingRemainder(dividingBy:span)
-            return (cat, 116 + (progress < span ? progress : span*2-progress), index%2 == 0 ? 134 : 254)
-        }
+    private func sceneTime(_ date: Date) -> Double {
+        if store.game.phase == .service { return motionIsReduced ? Double(store.game.tick) : store.serviceTime(at: date) }
+        return motionIsReduced ? 0 : date.timeIntervalSinceReferenceDate
     }
-    private func interaction(at point: CGPoint, layout: CafeLayout) -> CafeInteraction {
-        for entry in staffPositions(layout) {
-            if CGRect(x: entry.x-3, y: entry.y-3, width: 32, height: 32).contains(point) { return .team }
+    private func interaction(at point: CGPoint, layout: CafeLayout, service: ServicePlan) -> CafeInteraction {
+        for entry in service.frame(at: sceneTime(.now), reduced: motionIsReduced).staff {
+            if CGRect(x: entry.point.x-16, y: entry.point.y-29, width: 32, height: 32).contains(point) { return .team }
         }
         if CGRect(x: 83, y: 88, width: 30, height: 29).contains(point) { return .pantry }
         if CGRect(x: 31, y: 91, width: 82, height: 54).contains(point) { return .menu }
@@ -100,7 +103,7 @@ struct CafeScene: View {
         }
         return .background
     }
-    private func draw(_ p: PixelPainter, layout: CafeLayout, time: TimeInterval) {
+    private func draw(_ p: PixelPainter, layout: CafeLayout, time: TimeInterval, frame: ServiceFrame) {
         let game = store.game
         let season = store.season
         let weather = store.weather
@@ -185,20 +188,6 @@ struct CafeScene: View {
             let at = layout.anchor(column: placed.column, row: placed.row)
             p.furniture(placed.item,look:placed.look,at.x,at.y)
         }
-        // Autonomous team follows a gentle path along the reserved aisles.
-        let moving = game.phase == .service && !store.paused && store.location.operating
-        for entry in staffPositions(layout) {
-            p.cat(entry.x,entry.y,color:entry.cat.color,accessory:entry.cat.accessory,step:moving ? Int(time*3) : 0,appearance:entry.cat.appearance)
-        }
-        if (game.phase == .service && store.location.operating) || (game.phase == .review && game.report.served > 0) {
-            let customerColors = ["A3A0A1","D8B988","9F8773","E0D2B7"]
-            for i in 0..<min(4,max(1,game.report.served/3)) {
-                let x = i%2 == 0 ? 118.0 : 250.0
-                let y = i<2 ? 159.0 : 222.0
-                p.cat(x,y,color:customerColors[i],accessory:"None",scale:0.8)
-                if i == 0 && game.phase == .service { p.text("♥",x+10,y-5,size:11,color:"B97B78") }
-            }
-        }
         // Readers sink into lamplit comfy chairs; in the morning an open book keeps their place.
         for (index, nook) in game.readingNooks.enumerated() {
             let x = 52+Double(nook.column)*44, y = 115+Double(nook.row)*31
@@ -266,6 +255,7 @@ struct CafeScene: View {
             lighting.lightPool(lamp.x,lamp.y-lamp.glow,width:44,height:32,strength:0.12)
             lighting.lightPool(lamp.x,lamp.y-lamp.glow+1,width:18,height:12,strength:0.32,color:"FFE7B0")
         }
+        p.service(frame)
         if store.isDecorating {
             for tile in layout.tiles where !game.isWalkway(tile.row) {
                 let y = layout.walls[tile].map { $0.bottom-32 } ?? 102+Double(tile.row)*31

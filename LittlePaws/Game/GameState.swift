@@ -105,6 +105,7 @@ struct GameState: Codable, Sendable {
     var wall: SurfaceFinish { WallStyle.resolve(wallpaper) }
     var owned: [String: Int] = [:]
     var report = DayReport(day: 1)
+    var serviceBatches: [ServiceBatch]?
     var history: [DayReport] = []
     var journal = ["A little café. A fresh beginning. Ollie and Freddie are ready to help."]
     var event: GameEvent?
@@ -169,8 +170,15 @@ struct GameState: Codable, Sendable {
     }
     private mutating func serve() {
         let enabled = menu.filter(\.enabled)
-        guard !enabled.isEmpty else { report.missed += 1; return }
-        let item = enabled[(tick / 8 + day) % enabled.count]
+        let selection = enabled.isEmpty ? nil : enabled[(tick / 8 + day) % enabled.count]
+        let before = report
+        defer {
+            // Keep two overlapping visits plus the previous frame at 4×.
+            let batch = ServiceBatch(tick: tick, recipeID: selection?.id,
+                                     served: report.served - before.served, missed: report.missed - before.missed)
+            serviceBatches = Array((serviceBatches ?? []).suffix(2)) + [batch]
+        }
+        guard let item = selection else { report.missed += 1; return }
         guard let recipe = Recipe.all.first(where: { $0.id == item.id }) else { return }
         let working = staff.filter { !$0.resting }
         let skill = working.reduce(0) { $0 + $1.skill }
@@ -225,6 +233,7 @@ struct GameState: Codable, Sendable {
     mutating func close() {
         guard phase == .service else { return }
         resolveEvent()
+        serviceBatches = nil
         phase = .review
         report.wages = payroll
         report.upkeep = 16

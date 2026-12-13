@@ -40,6 +40,14 @@ import SwiftUI
                 ]
                 store.save()
             }
+            if ProcessInfo.processInfo.arguments.contains("-takeaway-bakery-fixture") {
+                // Every seat stored and only buns on the menu, so pastries go out in paper bags.
+                for piece in store.game.furniture where [.tables, .chairs].contains(piece.item.category) {
+                    store.game.storeFurniture(piece.id)
+                }
+                for index in store.game.menu.indices { store.game.menu[index].enabled = store.game.menu[index].id == "bun" }
+                store.save()
+            }
             for name in DecorShowcase.rooms.keys where ProcessInfo.processInfo.arguments.contains("-decor-room-\(name)") {
                 DecorShowcase.apply(name, to: store)
             }
