@@ -50,6 +50,8 @@ struct Neighborhood: Codable, Sendable {
     var coins = 900
     var phase: DayPhase = .preparation
     var tick = 0
+    /// Fractional scene position on explicit pause. Old saves use the simulation tick.
+    var pausedServiceTime: Double?
     var locations = [CafeLocation(id: "home", state: GameState())]
     var milestones: [String] = []
     var weather: CafeWeather?

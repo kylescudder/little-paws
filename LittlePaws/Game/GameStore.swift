@@ -19,7 +19,31 @@ import OSLog
         return CafeSeason(date: calendarDate)
     }
     var weather: CafeWeather { neighborhood.weather ?? CafeWeather(seed: 17, season: season) }
-    var paused = false
+    private var serviceStart = 0.0
+    private var serviceUpdate = Date.distantPast
+    var paused = false {
+        willSet {
+            guard paused != newValue, neighborhood.phase == .service else { return }
+            let now = Date()
+            if newValue {
+                if neighborhood.pausedServiceTime == nil { neighborhood.pausedServiceTime = serviceTime(at: now) }
+            } else {
+                serviceStart = serviceTime(at: now)
+                serviceUpdate = now
+                neighborhood.pausedServiceTime = nil
+            }
+        }
+    }
+
+    /// Interpolate only between completed ticks. The clock can never invent a sale
+    /// or progress while the app is away, even after a delayed timer callback.
+    func serviceTime(at date: Date) -> Double {
+        let end = Double(neighborhood.tick)
+        if paused { return neighborhood.pausedServiceTime ?? end }
+        let fraction = min(1, max(0, date.timeIntervalSince(serviceUpdate)))
+        return serviceStart + (end - serviceStart) * fraction
+    }
+
     var speed = 1
     var message: String?
     var selectedFurniture: String?
@@ -148,6 +172,8 @@ import OSLog
     func hire(_ id: String) { manage { $0.hire(id) } }
     func tick() {
         guard !paused, neighborhood.phase == .service else { return }
+        serviceStart = Double(neighborhood.tick)
+        serviceUpdate = Date()
         neighborhood.advance(speed)
         if neighborhood.tick % 5 == 0 || neighborhood.phase == .review { save() }
     }
