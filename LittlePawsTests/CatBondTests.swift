@@ -26,14 +26,11 @@ extension CatBondTests {
     func testEveryFriendHasTheirOwnBirthdayStoryAndPreferences() throws {
         var game = GameState()
         game.staff = CatStaff.candidates
-        XCTAssertEqual(game.staff[0].birthday?.label, "16 March")
-        XCTAssertEqual(game.staff[1].birthday?.label, "8 November")
-        var stories = Set<String>(), birthdays = Set<String>(), talents = Set<String>()
+        var world = Neighborhood()
+        world.activeGame = game
+        var stories = Set<String>(), birthdays = Set<Int>(), talents = Set<String>()
         for cat in game.staff {
-            let birthday = try XCTUnwrap(cat.birthday)
-            XCTAssertTrue((1...12).contains(birthday.month))
-            XCTAssertTrue((1...28).contains(birthday.day))
-            birthdays.insert(birthday.label)
+            birthdays.insert(try XCTUnwrap(world.nextStaffBirthday(for: cat.id)))
             XCTAssertNil(cat.story)
             let profile = cat.profile
             talents.insert(profile.talent)
@@ -48,7 +45,11 @@ extension CatBondTests {
             XCTAssertNotNil(game.spendTime(with: cat.id, doing: .quiet))
         }
         XCTAssertEqual(stories.count, 8)
-        XCTAssertEqual(birthdays.count, 8)
+        XCTAssertEqual(birthdays, [3, 6, 9, 12, 15, 18, 21, 24])
+        world.activeGame.day = 3
+        XCTAssertEqual(world.nextStaffBirthday(for: "ollie"), 3)
+        world.activeGame.day = 4
+        XCTAssertEqual(world.nextStaffBirthday(for: "ollie"), 31)
         XCTAssertEqual(talents.count, 8)
         XCTAssertEqual(game.coins, 900)
         XCTAssertEqual(game.tick, 0)

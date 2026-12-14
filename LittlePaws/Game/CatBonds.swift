@@ -26,19 +26,14 @@ struct CatMemory: Codable, Equatable, Sendable {
     let isGuest: Bool
 }
 
-/// Recurring fictional dates for the calendar. No wall-clock progression.
-struct CatBirthday: Sendable {
-    let month: Int
-    let day: Int
-    var label: String {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.locale = Locale(identifier: "en_GB")
-        return "\(day) \(calendar.monthSymbols[month - 1])"
+extension Neighborhood {
+    /// Use the same suggested café day as the Calendar, including for legacy staff.
+    func nextStaffBirthday(for id: String) -> Int? {
+        invitations(season: nil).first { $0.kind == .birthday && $0.guestID == id }?.nextDay
     }
 }
 
 struct CatProfile: Sendable {
-    let birthday: CatBirthday?
     let treat: CatActivity
     let toy: CatActivity
     let pass: CatActivity
@@ -50,68 +45,66 @@ struct CatProfile: Sendable {
 }
 
 extension CatStaff {
-    var birthday: CatBirthday? { profile.birthday }
-
     var profile: CatProfile {
         switch appearance {
         case .ollie:
-            .init(birthday: .init(month: 3, day: 16), treat: .salmon, toy: .ribbon, pass: .bell,
+            .init(treat: .salmon, toy: .ribbon, pass: .bell,
                   pet: "Ollie leans into your palm, then rests one paw on your wrist.",
                   quiet: "Ollie saves you the sunny seat. A little paw keeps the cushion warm.",
                   favourite: "Ollie brings it to the window to enjoy beside you.",
                   story: "On a wet opening morning, Ollie found one square of sun. Each time it moved, he nudged the chair along. By noon it was waiting beside you.",
                   talent: "Save a sunny seat")
         case .freddie:
-            .init(birthday: .init(month: 11, day: 8), treat: .chicken, toy: .ball, pass: .bell,
+            .init(treat: .chicken, toy: .ball, pass: .bell,
                   pet: "Freddie purrs halfway through a yawn. The other half can wait.",
                   quiet: "Freddie naps beside the mixing bowl. A whisk ticks softly against the rim.",
                   favourite: "Freddie opens both eyes for this. A rare occasion!",
                   story: "The first loaf took two naps to rise. Freddie slept through the timer, but woke at the little crackle of the crust. Now the bowl has a pillow beside it.",
                   talent: "Purr a lullaby")
         case .eddie:
-            .init(birthday: .init(month: 6, day: 21), treat: .chicken, toy: .bell, pass: .ribbon,
+            .init(treat: .chicken, toy: .bell, pass: .ribbon,
                   pet: "Eddie pops up to meet your hand with a little high five.",
                   quiet: "Eddie waves to a sparrow on the sill. It hops closer.",
                   favourite: "Eddie does a joyful little skip all the way back to you.",
                   story: "Eddie practised waving in the dark window before opening. One morning the reflection waved back a beat late. A new neighbour had arrived early.",
                   talent: "Teach a high five")
         case .echo:
-            .init(birthday: .init(month: 1, day: 12), treat: .salmon, toy: .ball, pass: .chicken,
+            .init(treat: .salmon, toy: .ball, pass: .chicken,
                   pet: "Echo taps twice on your sleeve. The usual two scratches, please.",
                   quiet: "Echo turns your favourite cup so the handle is just where you like it.",
                   favourite: "Echo taps twice. You remembered the usual too.",
                   story: "Echo drew tiny pictures of the neighbours on the backs of coasters. A sprig of mint for one, a curl of steam for another. Yours has two paw prints.",
                   talent: "Remember the usual")
         case .snips:
-            .init(birthday: .init(month: 10, day: 4), treat: .chicken, toy: .ribbon, pass: .ball,
+            .init(treat: .chicken, toy: .ribbon, pass: .ball,
                   pet: "Snips sniffs each fingertip before choosing one for a chin rub.",
                   quiet: "Snips lifts a biscuit tin lid just far enough for one curious eye.",
                   favourite: "Snips inspects it from every angle, then pulls it close.",
                   story: "One biscuit tin rattled even when it was empty. Snips found a little brass key under the lining. It still fits the tiny drawer in the counter.",
                   talent: "Open a mystery tin")
         case .duffy:
-            .init(birthday: .init(month: 8, day: 19), treat: .salmon, toy: .bell, pass: .chicken,
+            .init(treat: .salmon, toy: .bell, pass: .chicken,
                   pet: "Duffy nuzzles your hand and checks the other one for crumbs.",
                   quiet: "Duffy lines up two little treats, then slides the bigger one over.",
                   favourite: "Duffy spins once in delight. Even the whiskers are smiling.",
                   story: "Duffy used to keep the last snack for the walk home. Then a friend walked along too. Now there are always two in the little paper bag.",
                   talent: "Split a snack")
         case .charlie:
-            .init(birthday: .init(month: 12, day: 5), treat: .chicken, toy: .ball, pass: .salmon,
+            .init(treat: .chicken, toy: .ball, pass: .salmon,
                   pet: "Charlie kneads your sleeve into a very small blanket.",
                   quiet: "Charlie tests the folds of a patchwork quilt and settles in the softest one.",
                   favourite: "Charlie tucks it into the best fold of the quilt.",
                   story: "A patch of old apron, a square of gingham, one very soft sock. Charlie chose every piece of the café quilt. There’s room for one more patch.",
                   talent: "Make a blanket fort")
         case .sal:
-            .init(birthday: .init(month: 4, day: 27), treat: .salmon, toy: .ribbon, pass: .ball,
+            .init(treat: .salmon, toy: .ribbon, pass: .ball,
                   pet: "Sal gives you a slow blink and waits for one back.",
                   quiet: "Sal holds the page while you finish the last few lines.",
                   favourite: "Sal pads right over and settles in for a long visit.",
                   story: "A shy reader once spent an hour on the very first page. Sal sat alongside until they found their voice. They finished the whole story aloud.",
                   talent: "Read together")
         case nil:
-            .init(birthday: nil, treat: .salmon, toy: .ball, pass: .bell,
+            .init(treat: .salmon, toy: .ball, pass: .bell,
                   pet: "\(name) settles close for a scratch behind the ears.",
                   quiet: "\(name) keeps you company by the window.",
                   favourite: "\(name) purrs and nudges your hand.",

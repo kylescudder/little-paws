@@ -76,9 +76,10 @@ private struct CatVisit: View {
                 HStack {
                     Text(cat.name).font(.system(size: 22, weight: .bold, design: .serif))
                     Spacer()
-                    if let birthday = cat.birthday {
-                        Label(birthday.label, systemImage: "birthday.cake.fill")
-                            .accessibilityLabel("Birthday, \(birthday.label)")
+                    if let day = store.neighborhood.nextStaffBirthday(for: cat.id) {
+                        let birthday = day == store.game.day ? "Birthday today" : "Birthday · Day \(day)"
+                        Label(birthday, systemImage: "birthday.cake.fill")
+                            .accessibilityLabel(birthday)
                     }
                 }
                 Button { visit(.pet) } label: {
