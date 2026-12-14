@@ -53,6 +53,16 @@ final class CelebrationTests: XCTestCase {
         XCTAssertEqual(Invitation.Kind.baking.specials(in: world.activeGame).map(\.id), ["bun"])
     }
 
+    func testGarlandsColourCafésExpandedToTheLeft() {
+        for kind in Invitation.Kind.allCases {
+            let theme = kind.theme
+            for column in -4...12 {
+                for flag in 0..<4 { XCTAssertTrue(theme.colors.contains(theme.garlandColor(column: column, flag: flag))) }
+            }
+        }
+        XCTAssertEqual(Invitation.Kind.christmas.theme.garlandColor(column: -2, flag: 0), "E7C46A")
+    }
+
     func testChristmasMenuUsesOneNormalSaleAndKeepsThePlayersRoomAndRegularVisit() throws {
         var world = Neighborhood()
         world.activeGame.menu[2].name = "Marigold"

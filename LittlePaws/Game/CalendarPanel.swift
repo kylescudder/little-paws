@@ -202,7 +202,7 @@ extension PixelPainter {
                 let fx = x + 3 + Double(flag) * 10
                 if sign?.contains(fx) == true || sign?.contains(fx + 7) == true { continue }
                 let fy = y + 1 + (2.5 * sin(Double.pi * (fx - x) / 44)).rounded() + (flag % 2 == 0 ? sway : 0)
-                let color = theme.colors[(wall.tile.column * 5 + flag) % theme.colors.count]
+                let color = theme.garlandColor(column: wall.tile.column, flag: flag)
                 for (row, width) in [7.0, 7, 5, 5, 3, 3, 1].enumerated() { rect(fx + (7 - width) / 2, fy + Double(row), width, 1, color) }
                 rect(fx + 1, fy + 1, 2, 1, "FFF6E4")
             }

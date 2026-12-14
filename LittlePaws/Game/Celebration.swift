@@ -50,6 +50,11 @@ struct CelebrationTheme: Sendable {
         fill(stories[(max(1, times) - 1) % stories.count], guest: guest, cafe: cafe)
     }
     func special(_ name: String) -> String { specialPrefix.map { "\($0) · \(name)" } ?? name }
+    /// Cafés expanded to the left have negative columns, so wrap the index into range.
+    func garlandColor(column: Int, flag: Int) -> String {
+        let count = colors.count
+        return colors[((column * 5 + flag) % count + count) % count]
+    }
 }
 
 extension Invitation.Kind {
