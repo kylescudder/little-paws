@@ -223,6 +223,7 @@ struct CafeScene: View {
             p.furniture(placed.item,look:placed.look,at.x,at.y)
             if placed.furnitureID == "fireplace" { p.hearth(at.x,at.y,beat:Int(time*3)) }
         }
+        if let plan = store.location.decorationsUp { p.celebrationGarland(plan.kind.theme, layout: layout, time: time) }
         // Readers sink into lamplit comfy chairs; in the morning an open book keeps their place.
         for (index, nook) in game.readingNooks.enumerated() {
             let x = 52+Double(nook.column)*44, y = 115+Double(nook.row)*31

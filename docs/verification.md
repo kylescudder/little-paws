@@ -29,3 +29,9 @@ Actual app journeys open both additional cafés, train and promote a manager in 
 ## Overlay interface coverage
 
 The permanent CafeOverlayTests journey asserts the café occupies the full window, stays the same size behind management panels, and overlaps the panel bounds. It opens menu/team/pantry by tapping actual scene objects, pans, pinches and resets the camera, retaining screenshots. The existing decorating journey now verifies selecting furniture closes the catalogue, places directly on the unobstructed scene, and restores the room/floor after relaunch.
+
+## Neighbourhood calendar coverage
+
+CelebrationTests cover season, saved-rain and café-day scheduling without moving the clock or weather; weekly roll-forward; every theme having stories, colours and real keepsake furniture; a Christmas special making exactly one normal sale from stock alongside the regular's visit, keeping the player's recipe name and room; quiet-day catch-up in an unopened second café; free planning and cancelling; one plan at a time; morning notices; replays rotating stories without a second keepsake; separate albums per café; and plans and albums surviving a save, with older saves loading without them.
+
+CalendarJourneyTests plan a winter Christmas special with garlands, open, terminate, relaunch in spring into paused service, watch the guests arrive at 4×, read the keepsake story on the evening report, and replay and cancel it from the album the next morning, with screenshots at each step.

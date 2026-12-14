@@ -23,12 +23,13 @@ import XCTest
         add(image)
     }
 
+    // Entering lasts a few ticks, shorter than two CI snapshots. The slow clock outlasts the gap.
     func testPauseAndContinueARainyService() throws {
-        let app = launch()
+        let app = launch(fixtures: ["-slow-service-clock"])
         let floor = app.otherElements["cafeFloor"]
-        waitFor("Pair entering", on: floor, timeout: 18)
+        waitFor("Pair entering", on: floor, timeout: 90)
         capture("01-arrival")
-        waitFor("Pair ordering · Garden tea", on: floor)
+        waitFor("Pair ordering · Garden tea", on: floor, timeout: 60)
         app.buttons["Pause service"].tap()
         XCTAssertTrue(app.buttons["Resume service"].waitForExistence(timeout: 5))
         let description = try XCTUnwrap(floor.value as? String)
@@ -39,18 +40,18 @@ import XCTest
         Thread.sleep(forTimeInterval: 1.2)
         XCTAssertEqual(XCUIScreen.main.screenshot().pngRepresentation, paused)
         app.terminate()
-        app.launchArguments = ["-ui-testing", "-season-autumn"]
+        app.launchArguments = ["-ui-testing", "-season-autumn", "-slow-service-clock"]
         app.launchIntoCafe()
         XCTAssertTrue(app.buttons["Resume service"].waitForExistence(timeout: 5))
         XCTAssertEqual(floor.value as? String, description)
         XCTAssertTrue(app.staticTexts["918"].exists)
         capture("03-tea-restored")
         app.buttons["Resume service"].tap()
-        waitFor("Pair eating", on: floor)
+        waitFor("Pair eating", on: floor, timeout: 60)
         capture("04-tea-at-window")
         app.buttons["Service speed 1 times"].tap()
         app.buttons["Service speed 2 times"].tap()
-        waitFor("Pawprint bun", on: floor)
+        waitFor("Pawprint bun", on: floor, timeout: 60)
         capture("05-buns")
     }
 
