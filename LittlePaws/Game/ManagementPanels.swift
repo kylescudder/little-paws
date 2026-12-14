@@ -2,9 +2,24 @@ import SwiftUI
 
 struct StaffPanel: View {
     @Bindable var store: GameStore
+    @State private var spendingTime = false
     var body: some View {
         VStack(alignment:.leading,spacing:12) {
-            Text("The welcome book").font(.system(size:18,weight:.bold,design:.serif))
+            HStack {
+                Text("The welcome book").font(.system(size:18,weight:.bold,design:.serif))
+                    .lineLimit(1).minimumScaleFactor(0.8)
+                Spacer(minLength: 0)
+                if store.game.phase == .preparation, !store.game.staff.isEmpty {
+                    Button { spendingTime = true } label: {
+                        Label("Time together", systemImage: "heart.fill")
+                            .font(.system(size: 12, weight: .bold, design: .rounded))
+                            .foregroundStyle(Color.paper).padding(7).background(Color.moss, in: Capsule())
+                            .frame(height: 42).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).accessibilityIdentifier("cat-time")
+                    .fullScreenCover(isPresented: $spendingTime) { CatTimeView(store: store) }
+                }
+            }.frame(height: 22)
             LazyVGrid(columns:Array(repeating:GridItem(.flexible(),spacing:6),count:4),spacing:8) {
                 ForEach(Array(CatStaff.candidates.enumerated()),id:\.element.id) { index, cat in
                     let welcomed = store.neighborhood.welcomedCatIDs.contains(cat.id)
