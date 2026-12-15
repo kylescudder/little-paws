@@ -93,11 +93,13 @@ import XCTest
         XCTAssertTrue(forecast.waitForExistence(timeout: 5))
         forecast.tap()
         XCTAssertEqual(forecast.value as? String, "1")
+        // 900 − 24 notice − 45 lesson − 60 promotion = 771. The forecast order,
+        // which counts regulars and pairings, costs 18 and isn't repeated.
         let checklist = app.buttons["managerChecklist"]
         checklist.tap()
-        XCTAssertTrue(app.staticTexts["748"].exists)
+        XCTAssertTrue(app.staticTexts["753"].waitForExistence(timeout: 5))
         checklist.tap()
-        XCTAssertTrue(app.staticTexts["748"].exists)
+        XCTAssertTrue(app.staticTexts["753"].exists)
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot.name = "09-manager-forecast"
         shot.lifetime = .keepAlways

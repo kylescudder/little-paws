@@ -139,6 +139,25 @@ final class PlanningTests: XCTestCase {
         XCTAssertEqual(world.locations.reduce(start) { $0 + ($1.state.weeks.first?.net ?? 0) }, world.coins)
     }
 
+    /// Mirrors ManagerForecastJourneyTests: the forecast order counts regulars and
+    /// pairings, fills every gap once, and a second checklist run buys nothing more.
+    func testManagerForecastOrderMatchesTheJourneyPurse() throws {
+        var world = Neighborhood()
+        XCTAssertNil(world.activeGame.postNotice(.lunch))
+        XCTAssertNil(world.activeGame.train("ollie"))
+        world.coins = world.activeGame.coins
+        XCTAssertNil(world.promote("ollie"))
+        world.locations[world.activeIndex].policy.useForecast = true
+        XCTAssertEqual(world.coins, 771)
+        world.prepareManager(at: world.activeIndex)
+        XCTAssertEqual(world.coins, 753)
+        world.prepareManager(at: world.activeIndex)
+        XCTAssertEqual(world.coins, 753)
+        let plan = world.activeGame.forecast(booking: world.locations[world.activeIndex].booking)
+        XCTAssertEqual(plan.report.service?.short, 0)
+        XCTAssertEqual(plan.report.served, 52)
+    }
+
     func testCapacityPriceAndBatchCostsAreSeparateFromStockAndCash() throws {
         var game = GameState()
         game.menu = [.init(id: "tea", name: "Peachy", price: 9)]
