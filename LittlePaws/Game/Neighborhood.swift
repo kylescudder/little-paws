@@ -22,6 +22,8 @@ struct ManagerPolicy: Codable, Sendable {
     var premiumSupplier = false
     var dailyBudget = 180
     var stockTarget = 12
+    var useForecast: Bool?
+    var ordersForToday: Bool { useForecast == true && !premiumSupplier }
 }
 struct ManagerReport: Codable, Sendable {
     var day: Int
@@ -74,6 +76,7 @@ struct Neighborhood: Codable, Sendable {
         get {
             var state = locations[activeIndex].state
             state.coins = coins
+            state.market = activeID
             return state
         }
         set {
@@ -136,6 +139,7 @@ struct Neighborhood: Codable, Sendable {
         coins -= site.price
         locations[activeIndex].state.report.investments += site.price
         var state = GameState()
+        state.market = id
         state.cafeName = site.name
         state.day = locations[activeIndex].state.day
         state.stock = Ingredient.staples.map { StockBatch(ingredient: $0.id, quantity: 14, expires: state.day + $0.shelfLife, quality: 1) }
@@ -215,6 +219,7 @@ struct Neighborhood: Codable, Sendable {
               location.state.staff.contains(where: { $0.id == location.managerID }) else { return }
         var state = location.state
         state.coins = coins
+        state.market = location.id
         let policy = location.policy
         var report = location.managerReport?.day == state.day ? location.managerReport! : ManagerReport(day: state.day)
         report.notes = []
@@ -230,7 +235,17 @@ struct Neighborhood: Codable, Sendable {
             if state.staff.allSatisfy(\.resting), let freshest = state.staff.indices.max(by: { state.staff[$0].energy < state.staff[$1].energy }) { state.staff[freshest].resting = false }
             report.notes.append("\(state.staff.filter(\.resting).count) paid rest day(s) arranged.")
         }
-        if policy.orderStock {
+        if policy.orderStock && policy.ordersForToday {
+            let before = state.stored
+            let budget = max(0, policy.dailyBudget - report.spent)
+            _ = state.fillPantry(budget: budget, booking: location.booking)
+            report.spent += coins - state.coins
+            report.portionsOrdered += state.stored - before
+            report.notes.append("\(report.portionsOrdered) portions ordered; \(report.spent)/\(policy.dailyBudget) coins used today.")
+            if state.forecast(booking: location.booking).report.service?.short ?? 0 > 0 {
+                report.notes.append("Some orders still need stock. Check the budget and pantry space.")
+            }
+        } else if policy.orderStock {
             let ingredients = Set(state.menu.filter(\.enabled).flatMap { item in Recipe.all.first(where: { $0.id == item.id })?.ingredients.keys.map { $0 } ?? [] })
             for id in ingredients.sorted() {
                 guard let ingredient = Ingredient.all.first(where: { $0.id == id }) else { continue }
@@ -272,6 +287,7 @@ struct Neighborhood: Codable, Sendable {
         for i in locations.indices {
             var state = locations[i].state
             state.coins = coins
+            state.market = locations[i].id
             let shouldOpen = i == selected || (!locations[i].managerID.isEmpty && locations[i].policy.enabled && locations[i].policy.openAutomatically)
             if i == selected { locations[i].operating = true }
             else if shouldOpen { locations[i].operating = state.open() == nil }
@@ -334,6 +350,7 @@ struct Neighborhood: Codable, Sendable {
         for (id,complete,reward,note) in goals where complete && !milestones.contains(id) {
             milestones.append(id)
             coins += reward
+            locations[0].state.report.reward = (locations[0].state.report.reward ?? 0) + reward
             locations[0].state.note(note)
         }
     }

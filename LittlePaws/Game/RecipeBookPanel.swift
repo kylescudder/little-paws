@@ -116,6 +116,8 @@ struct MenuPanel: View {
                     }
                 }
             }
+            Text("Co-op margin \(item.price - recipe.localCost) each · Above \(recipe.fairLimit) some guests pass.")
+                .font(.system(size: 11, weight: .semibold, design: .rounded))
             Text(ingredientDescription(recipe)).font(.system(size: 10, design: .rounded)).foregroundStyle(Color.moss)
             TextField("Recipe name", text: $store.game.menu[index].name).textFieldStyle(.roundedBorder)
                 .font(.system(size: 12, design: .rounded)).disabled(!preparing)

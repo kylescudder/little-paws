@@ -84,8 +84,18 @@ struct ManagerPanel: View {
                 Toggle("Open while I visit elsewhere", isOn: policy.openAutomatically)
                 Toggle("Prefer artisan deliveries", isOn: policy.premiumSupplier)
                 Stepper("Daily supply budget: \(store.location.policy.dailyBudget)", value: policy.dailyBudget, in: 0...400, step: 20)
-                Stepper("Target per ingredient: \(store.location.policy.stockTarget)", value: policy.stockTarget, in: 5...25)
-                Text("The budget is a daily spending cap, shared by every checklist run. Incoming deliveries count towards targets; only ingredients on the menu are ordered.").font(.system(size: 10, design: .rounded))
+                if !store.location.policy.premiumSupplier {
+                    Toggle("Order for today’s forecast", isOn: Binding(
+                        get: { store.location.policy.ordersForToday },
+                        set: { policy.wrappedValue.useForecast = $0 }
+                    )).accessibilityIdentifier("managerForecast")
+                }
+                if store.location.policy.ordersForToday {
+                    Text("The co-op fills today’s gaps within the remaining daily budget. Tomorrow’s deliveries reserve space.").font(.system(size: 10, design: .rounded))
+                } else {
+                    Stepper("Target per ingredient: \(store.location.policy.stockTarget)", value: policy.stockTarget, in: 5...25)
+                    Text("The budget is a daily spending cap, shared by every checklist run. Incoming deliveries count towards targets; only ingredients on the menu are ordered.").font(.system(size: 10, design: .rounded))
+                }
                 Button("Run morning checklist") {
                     store.neighborhood.prepareManager(at: store.neighborhood.activeIndex)
                     store.save()

@@ -170,7 +170,7 @@ private struct CafeView: View {
                 .padding(.horizontal, 11).frame(height: 44).floatingPaper(radius: 12)
                 .accessibilityIdentifier("coins")
             VStack(alignment: .leading, spacing: 3) {
-                Text("Day \(store.game.day) · \(store.game.phase == .preparation ? "A fresh start" : store.game.clock)")
+                Text("Day \(store.game.day) · \(store.game.phase == .preparation ? (store.game.lowStock ? "Check Pantry" : "A fresh start") : store.game.clock)")
                     .font(.system(size: 11, weight: .bold, design: .rounded))
                 Label("\(store.season.rawValue) · \(store.weather.kind.label) · Level \(store.game.level)", systemImage:store.weather.kind.symbol)
                     .accessibilityIdentifier("weatherStatus")
@@ -291,10 +291,12 @@ private struct CafeView: View {
     private var reportOverlay: some View {
         ZStack {
             Color.ink.opacity(0.45).ignoresSafeArea()
-            ScrollView {
-                VStack(spacing: store.neighborhood.firstDayGuide == nil ? 12 : 7) {
-                    Image(systemName:"moon.stars").font(.system(size:24)).foregroundStyle(Color.moss)
-                    Text("A lovely little day").font(.system(size:27,weight:.bold,design:.serif))
+            EveningBook(game: store.game) {
+                VStack(spacing: 6) {
+                    HStack {
+                        Image(systemName:"moon.stars").foregroundStyle(Color.moss)
+                        Text("A lovely little day").font(.system(size:24,weight:.bold,design:.serif))
+                    }
                     Text("Day \(store.game.day) · \(store.game.report.served) happy visits").font(.system(size:12,design:.rounded))
                     HStack(spacing:28) {
                         reportMetric("Earned",store.game.report.revenue)
@@ -302,8 +304,10 @@ private struct CafeView: View {
                         reportMetric("Upkeep",store.game.report.upkeep)
                         reportMetric("Supplies",store.game.report.supplies)
                     }
+                    if store.game.report.investments > 0 { Text("Investments: \(store.game.report.investments) coins").font(.system(size:11,design:.rounded)) }
+                    if store.game.report.publicity > 0 { Text("Local notice · \(store.game.report.publicity) coins") }
+                    if let reward = store.game.report.reward { Text("Neighbourhood gifts · +\(reward) coins") }
                     if let note = RecipeReportNote(report: store.game.report).text { Text(note).font(.system(size:11,design:.rounded)).foregroundStyle(Color.moss) }
-                    if store.game.report.investments > 0 { Text("Furniture & training: \(store.game.report.investments) coins").font(.system(size:11,design:.rounded)) }
                     Text("Day balance: \(store.game.report.profit >= 0 ? "+" : "")\(store.game.report.profit) coins")
                         .font(.system(size:13,weight:.bold,design:.rounded))
                     if !store.game.readingNooks.isEmpty {
@@ -311,7 +315,7 @@ private struct CafeView: View {
                         Text(readers == 1 ? "A reader stayed all afternoon in your lamplit nook." : "\(readers) readers stayed all afternoon in your lamplit nooks.").font(.system(size:11,design:.rounded))
                     }
                     CelebrationReviewNote(location: store.location)
-                    if store.game.report.missed > 0 { Text("\(store.game.report.missed) orders couldn't be served. Check stock and prices tomorrow.").font(.system(size:11,design:.rounded)).multilineTextAlignment(.center) }
+                    if store.game.report.missed > 0 { Text("\(store.game.report.missed) missed orders · See Reviews for tips.").font(.system(size:11,design:.rounded)).multilineTextAlignment(.center) }
                     if store.game.report.grant > 0 { Text("The neighbourhood fund sent \(store.game.report.grant) coins to help you along.").font(.system(size:11,design:.rounded)) }
                     if store.neighborhood.locations.count > 1 {
                         VStack(alignment: .leading, spacing: 6) {
@@ -327,18 +331,19 @@ private struct CafeView: View {
                         }
                     }
                     if store.neighborhood.firstDayGuide != nil {
-                        Text("Your balance is what you earned minus the day’s costs. Tomorrow, check the Pantry before you open.")
+                        Text("Your balance is sales minus costs. Tomorrow, try Pantry → Forecast to restock before opening.")
                             .font(.system(size: 12, design: .rounded)).foregroundStyle(Color.moss)
                             .multilineTextAlignment(.center).accessibilityIdentifier("firstDayReview")
                     } else {
                         Text("Everyone has been paid. Time to put our paws up.").font(.system(size:12,design:.rounded)).foregroundStyle(Color.moss)
                     }
-                    HStack {
-                        Button("Main menu", action: returnToMenu).buttonStyle(CozyButtonStyle())
-                        Button("A brand-new day") { store.nextDay() }.buttonStyle(CozyButtonStyle(accent:true)).accessibilityIdentifier("nextDay")
-                    }
-                }.padding(22).frame(maxWidth:.infinity).background(Color.paper).overlay(Rectangle().strokeBorder(Color(hex:"B9A17B"),lineWidth:3))
-            }.frame(maxWidth:480,maxHeight:310).padding(16)
+                }
+            } actions: {
+                HStack {
+                    Button("Main menu", action: returnToMenu).buttonStyle(CozyButtonStyle())
+                    Button("A brand-new day") { store.nextDay() }.buttonStyle(CozyButtonStyle(accent:true)).accessibilityIdentifier("nextDay")
+                }
+            }
         }
     }
     private func reportMetric(_ title:String,_ value:Int) -> some View {

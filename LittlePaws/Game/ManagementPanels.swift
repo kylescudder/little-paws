@@ -70,6 +70,7 @@ struct StaffPanel: View {
                         Button("Train · 45") { store.perform { $0.train(cat.id) } }.buttonStyle(CozyButtonStyle()).disabled(cat.skill>=5)
                     }
                     Text("Skill \(cat.skill)/5 · Training improves service and fair pay.").font(.system(size:10,design:.rounded))
+                    CraftLessons(store: store, cat: cat)
                 }.disabled(store.game.phase != .preparation)
                 Divider()
             }
@@ -106,6 +107,29 @@ struct StaffPanel: View {
 }
 struct PantryPanel: View {
     @Bindable var store: GameStore
+    @State private var section: Int
+    init(store: GameStore) {
+        self.store = store
+        _section = State(initialValue: store.game.lowStock ? 1 : 0)
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Picker("Pantry", selection: $section) {
+                Text("Stock").tag(0)
+                Text(store.game.phase == .preparation ? "Forecast" : "Service").tag(1)
+                Text("Kitchen").tag(2)
+            }.pickerStyle(.segmented)
+            switch section {
+            case 1: PlanningPanel(store: store)
+            case 2: KitchenPanel(store: store)
+            default: SupplyShelves(store: store)
+            }
+        }
+    }
+}
+
+private struct SupplyShelves: View {
+    let store: GameStore
     @State private var artisan = false
     var body: some View {
         VStack(alignment:.leading,spacing:12) {
@@ -145,6 +169,7 @@ struct JournalPanel: View {
     var body: some View {
         VStack(alignment:.leading,spacing:12) {
             ScrapbookLink(store: store, open: openScrapbook)
+            if !store.game.history.isEmpty { GuestBook(game: store.game) }
             Text("A growing neighbourhood").font(.system(size:18,weight:.bold,design:.serif))
             Text("Level \(store.game.level) · \(store.game.reputation) goodwill").font(.system(size:12,weight:.bold,design:.rounded))
             ProgressView(value:Double(store.game.reputation%12),total:12).tint(Color.moss)

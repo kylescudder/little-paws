@@ -19,7 +19,11 @@ final class RecipeBookTests: XCTestCase {
         XCTAssertEqual(Recipe.all.count, 30)
         XCTAssertEqual(Set(Recipe.all.map(\.id)).count, 30)
         XCTAssertEqual(GameState().menu.map(\.id), ["latte", "bun", "tea"])
-        XCTAssertEqual(GameState().stored, 84, "A new café still starts with the six staple ingredients")
+        // The opening pantry is matched to the starting menu (see PlanningTests), but
+        // still holds only the six staple ingredients.
+        let staples = Set(Ingredient.staples.map(\.id))
+        XCTAssertTrue(Set(GameState().stock.map(\.ingredient)).isSubset(of: staples), "A new café still starts with staple ingredients only")
+        XCTAssertEqual(GameState().stored, 90)
     }
 
     func testEveryChapterHasVarietyAndEveryIngredientExists() {

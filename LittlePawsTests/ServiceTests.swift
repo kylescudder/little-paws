@@ -100,7 +100,7 @@ final class ServiceTests: XCTestCase {
         XCTAssertTrue(missed.staff.allSatisfy { $0.order == nil })
         XCTAssertFalse(plan.frame(at: 54, reduced: false).guests.contains { $0.stage == .eating })
         XCTAssertEqual(game.report.served, 11)
-        XCTAssertEqual(game.report.missed, 2)
+        XCTAssertEqual(game.report.missed, 1) // After the opening pairs, a single guest.
         game.advance(300)
         XCTAssertNil(game.serviceBatches)
         XCTAssertTrue(ServicePlan(game, layout: CafeLayout(game), operating: true, weather: .rain).visits.isEmpty)
@@ -143,8 +143,9 @@ final class ServiceTests: XCTestCase {
         XCTAssertNil(game.open())
         game.advance(8)
         let plan = ServicePlan(game, layout: CafeLayout(game), operating: true, weather: .clear)
-        XCTAssertEqual(plan.visits.count, 1)
-        XCTAssertNil(plan.visits.first?.table)
+        // One guest collects at the counter; their companion finds no seat and leaves.
+        XCTAssertEqual(plan.visits.filter { $0.server != nil }.count, 1)
+        XCTAssertTrue(plan.visits.allSatisfy { $0.table == nil })
         XCTAssertEqual(game.report.served, 1)
         XCTAssertEqual(plan.frame(at: 12, reduced: false).staff.first?.job, .carrying)
     }

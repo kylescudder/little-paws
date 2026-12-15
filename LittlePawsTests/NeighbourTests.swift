@@ -12,14 +12,24 @@ final class NeighbourTests: XCTestCase {
         let cafe = world.locations[0]
         let game = cafe.state
         XCTAssertEqual(game.report.served, 3)
-        XCTAssertEqual(game.report.missed, 2)
+        // Five opening pairs want tea; the three cups go to the first guests.
+        XCTAssertEqual(game.report.missed, 7)
         XCTAssertEqual(cafe.neighbourTables.count, 2)
         let plan = ServicePlan(game, layout: CafeLayout(game), operating: true, weather: .clear,
                                neighbours: cafe.neighbourReservations)
         for table in cafe.neighbourTables {
             XCTAssertFalse(plan.stations.contains { $0.tile == .init(column: table.column, row: table.row) })
         }
-        XCTAssertTrue(plan.visits.filter { $0.batch.tick >= 32 }.isEmpty)
+        // Walk-ins who find the tea gone still leave without a tray, but the
+        // regular has their own portrait and is never replayed as an extra guest.
+        let late = (game.serviceBatches ?? []).filter { $0.tick >= 32 }
+        XCTAssertTrue(late.contains { $0.neighbourServed == false })
+        for batch in late {
+            let walkIns = batch.missed - (batch.neighbourServed == false ? 1 : 0)
+            let shown = plan.visits.filter { $0.batch == batch }
+            XCTAssertEqual(shown.count, walkIns > 0 ? 1 : 0)
+            XCTAssertTrue(shown.allSatisfy { $0.server == nil })
+        }
         XCTAssertNil(cafe.page(for: .basil).lastOrder)
     }
 
@@ -27,6 +37,8 @@ final class NeighbourTests: XCTestCase {
         var world = Neighborhood()
         world.activeGame.menu.append(.init(id: "cake", name: "Berry slice", price: 23))
         world.activeGame.recipeBook = RecipeBook(practice: ["tea": 15, "cake": 15], signature: "tea")
+        // The opening pantry carries only two berry portions; stock enough for the pairing.
+        world.activeGame.stock.append(.init(ingredient: "berries", quantity: 10, expires: 3, quality: 1))
         XCTAssertNil(world.openDay())
         world.advance(39)
         let before = world.activeGame
