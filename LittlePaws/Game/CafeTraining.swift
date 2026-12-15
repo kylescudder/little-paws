@@ -42,7 +42,7 @@ extension CatStaff {
 }
 
 extension Recipe {
-    var craft: Craft { ingredients["flour"] == nil ? .drinks : .baking }
+    var craft: Craft { isDrink ? .drinks : .baking }
 }
 
 extension GameState {

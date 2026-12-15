@@ -5,7 +5,7 @@ struct PlanningPanel: View {
     var body: some View {
         let game = store.game
         let planning = game.phase == .preparation
-        let plan = game.forecast()
+        let plan = game.forecast(booking: store.location.booking)
         let report = plan.report
         VStack(alignment: .leading, spacing: 10) {
             if let ledger = report.service {
@@ -13,7 +13,7 @@ struct PlanningPanel: View {
                     .font(.system(size: 17, weight: .bold, design: .serif)).accessibilityIdentifier("servicePrediction")
                 if planning && !plan.basket.isEmpty {
                     Text("Acorn Co-op · \(basket(plan.basket))").bold()
-                    Button("Top up today · \(plan.cost) coins") { store.perform { $0.fillPantry() } }
+                    Button("Top up today · \(plan.cost) coins") { store.perform { $0.fillPantry(booking: store.location.booking) } }
                         .buttonStyle(CozyButtonStyle(accent: true)).accessibilityIdentifier("stockSuggestion")
                 }
                 RushStrip(ledger: ledger)

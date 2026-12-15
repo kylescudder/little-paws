@@ -35,7 +35,8 @@ final class PlanningTests: XCTestCase {
         let service = try XCTUnwrap(game.report.service)
         XCTAssertEqual(service, ready.report.service)
         XCTAssertEqual(service.bestsellers.first?.sold, 20)
-        XCTAssertEqual(service.bestsellers.first?.margin, 140)
+        // Seven coins of ingredients per latte, plus tips from recipe practice.
+        XCTAssertEqual(service.bestsellers.first?.margin, 140 + 5)
         XCTAssertEqual(service.bestsellers.reduce(0) { $0 + $1.revenue }, game.report.revenue)
         XCTAssertEqual(service.periods.values.reduce(0) { $0 + $1.served }, 46)
     }
@@ -146,7 +147,8 @@ final class PlanningTests: XCTestCase {
         game.furniture = []
         let scarce = game.forecast().report
         XCTAssertEqual(scarce.service?.full, 9)
-        XCTAssertEqual(scarce.service?.items["tea"]?.margin, 37 * 7 - 3)
+        // Margin counts practice tips as tea revenue, matching the guest book total.
+        XCTAssertEqual(scarce.service?.items["tea"]?.margin, 37 * 7 - 3 + (scarce.tips ?? 0))
         XCTAssertEqual(scarce.supplies, 0)
         game.menu[0].price = 20
         let plan = game.forecast()

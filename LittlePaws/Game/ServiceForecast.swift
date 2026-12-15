@@ -17,21 +17,33 @@ extension GameState {
         return !enabled.isEmpty && Recipe.all.filter { enabled.contains($0.id) }.reduce(0) { $0 + available($1) } < 15
     }
 
+    private mutating func previewShift(booking: CelebrationBooking?) {
+        guard let market else {
+            advance(Self.dayLength)
+            return
+        }
+        var location = CafeLocation(id: market, state: self, operating: true, booking: booking)
+        for tick in 1...Self.dayLength {
+            location.serveNeighbours(at: tick, state: &self)
+            location.celebrate(in: &self)
+        }
+    }
+
     /// Replay service on value copies. A second run with full shelves tells us
     /// what the current menu and shift can actually sell, including readers.
-    func forecast(budget: Int? = nil) -> ServiceForecast {
+    func forecast(budget: Int? = nil, booking: CelebrationBooking? = nil) -> ServiceForecast {
         guard phase == .preparation, staff.contains(where: { !$0.resting }),
               menu.contains(where: \.enabled) else { return ServiceForecast(report: report) }
         var preview = self
         preview.phase = .service
         preview.report.service = ServiceLedger()
         var supplied = preview
-        preview.advance(Self.dayLength)
+        preview.previewShift(booking: booking)
         var result = ServiceForecast(report: preview.report)
         supplied.stock = Ingredient.all.map {
             StockBatch(ingredient: $0.id, quantity: 1000, expires: day + 1, quality: 1)
         }
-        supplied.advance(Self.dayLength)
+        supplied.previewShift(booking: booking)
 
         // Reserve complete recipes only. Tomorrow's deliveries occupy space
         // today but cannot cover any of today's ingredient requirements.
@@ -67,9 +79,9 @@ extension GameState {
         return result
     }
 
-    mutating func fillPantry(budget: Int? = nil) -> String? {
+    mutating func fillPantry(budget: Int? = nil, booking: CelebrationBooking? = nil) -> String? {
         guard phase == .preparation else { return "Restock before opening." }
-        let plan = forecast(budget: budget)
+        let plan = forecast(budget: budget, booking: booking)
         guard !plan.basket.isEmpty else { return "No complete orders to add. Check your menu, space and purse." }
         var updated = self
         for (id, count) in plan.basket.sorted(by: { $0.key < $1.key }) {

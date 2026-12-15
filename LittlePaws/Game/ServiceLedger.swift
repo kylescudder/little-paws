@@ -30,11 +30,11 @@ struct ServiceLedger: Codable, Equatable, Sendable {
         items.values.filter { $0.sold > 0 }.sorted { (-$0.sold, $0.id) < (-$1.sold, $1.id) }
     }
 
-    mutating func sold(_ item: MenuItem, cost: Int, at tick: Int) {
-        periods[Rush(tick: tick).rawValue, default: .init()].served += 1
+    mutating func sold(_ item: MenuItem, cost: Int, tip: Int, addOn: Bool, at tick: Int) {
+        if !addOn { periods[Rush(tick: tick).rawValue, default: .init()].served += 1 }
         var line = items[item.id] ?? ItemSales(id: item.id, name: item.name)
         line.sold += 1
-        line.revenue += item.price
+        line.revenue += item.price + tip
         line.ingredients += cost
         items[item.id] = line
     }

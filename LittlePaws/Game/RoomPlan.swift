@@ -82,7 +82,7 @@ struct RoomPlan: View {
             if !owned.contains(.init(x: plot.x + 1, y: plot.y)) { outline.move(to: CGPoint(x: frame.maxX, y: frame.minY)); outline.addLine(to: CGPoint(x: frame.maxX, y: frame.maxY)) }
         }
         context.stroke(outline, with: .color(Color(hex: "67432E")), style: StrokeStyle(lineWidth: 2, lineCap: .square))
-        for piece in game.furniture {
+        for piece in game.furniture where piece.furnitureID != "garden-table" {
             let wallPiece = game.isWallTile(column: piece.column, row: piece.row)
             let inset = rect(column: piece.column, row: piece.row).insetBy(dx: tile * 0.22, dy: tile * 0.22)
             context.fill(Path(roundedRect: inset, cornerRadius: wallPiece ? 1 : tile * 0.2), with: .color(Color(hex: wallPiece ? "6B4A35" : "5F7353")))

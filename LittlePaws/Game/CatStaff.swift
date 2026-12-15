@@ -14,6 +14,7 @@ struct CatStaff: Identifiable, Codable, Sendable {
     var resting: Bool = false
     var accessory: String = "Bandana"
     var lessons: [String: Int]?
+    var memories: [CatMemory]?
     var wage: Int { 12 + payBand * 5 + skill * 2 }
     // This order is also the welcome order across every café.
     static let candidates: [CatStaff] = [

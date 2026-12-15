@@ -7,22 +7,22 @@ enum Rush: String, CaseIterable, Codable, Sendable {
         self = tick < 100 ? .breakfast : tick < 200 ? .lunch : .afternoon
     }
 
-    var peak: ClosedRange<Int> {
+    func peak(on day: Int) -> ClosedRange<Int> {
         switch self {
-        case .breakfast: 1...3
-        case .lunch: 14...16
-        case .afternoon: 26...28
+        case .breakfast: day == 1 ? 1...5 : 1...3
+        case .lunch: day == 1 ? 14...15 : 14...16
+        case .afternoon: day == 1 ? 26...27 : 26...28
         }
     }
 }
 
 enum Crowd: String, CaseIterable, Sendable {
-    case commuters = "Commuters", neighbours = "Bakery fans", walkers = "Tea drinkers", readers = "Reader orders"
+    case commuters = "Commuters", neighbours = "Bakery fans", walkers = "Tea drinkers", readers = "Reader orders", visits = "Special visits"
 }
 
 extension Recipe {
     var audience: Crowd {
-        if ingredients["flour"] != nil { return .neighbours }
+        if !isDrink { return .neighbours }
         if ingredients["tea"] != nil { return .walkers }
         return .commuters
     }
@@ -34,13 +34,15 @@ extension GameState {
     var waveSize: Int {
         let wave = tick / 8
         let period = Rush(tick: tick)
-        if period.peak.contains(wave) { return day == 1 ? 2 : 3 }
-        let posted = report.notice == period && (1...6).contains(wave - period.peak.upperBound)
+        // Opening morning starts with five pairs trying the menu together.
+        let peak = period.peak(on: day)
+        if peak.contains(wave) { return day == 1 ? 2 : 3 }
+        let posted = report.notice == period && (1...6).contains(wave - peak.upperBound)
         let base = day > 1 && wave.isMultiple(of: 2) ? 2 : 1
         return base + (posted ? 1 : 0)
     }
 
-    func customer(_ order: Int) -> Crowd {
+    var customer: Crowd {
         let mix: (coffee: Int, bakery: Int) = switch Rush(tick: tick) {
         case .breakfast: (6, 2)
         case .lunch: (2, 6)
@@ -48,18 +50,37 @@ extension GameState {
         }
         // Stable rotation through twelve preferences. The site follows the
         // location ID even if the player renames or redecorates the café.
-        let pick = (tick / 8 * 5 + order * 7 + day * 3) % 12
+        let pick = (tick / 8 * 5 + day * 2) % 12
         if market == "garden", pick.isMultiple(of: 3) { return .walkers }
         if market == "bookshop", pick.isMultiple(of: 3) { return .commuters }
         if pick < mix.coffee { return .commuters }
         return pick < mix.coffee + mix.bakery ? .neighbours : .walkers
     }
 
-    mutating func serve() {
+    /// One order type per walk-in group, matching the tray shown in the scene.
+    /// The opening pairs try the whole menu. Later groups favour local tastes,
+    /// with extra turns for the daily special and signature from the recipe book.
+    mutating func serve(usual: String?) -> MenuItem? {
         let choices = menu.filter(\.enabled).compactMap { item in
-            Recipe.all.first(where: { $0.id == item.id }).map { (item, $0) }
+            Recipe.find(item.id).map { (item, $0) }
         }
-        guard !choices.isEmpty else { return }
+        guard !choices.isEmpty else { return nil }
+        let wave = tick / 8
+        let rotation = orderRotation(choices.map { $0.0 })
+        let turn = (wave + day) % rotation.count
+        let favourites = choices.filter { $0.1.audience == customer }
+        let standard: (MenuItem, Recipe)
+        if (day == 1 && wave <= 5) || turn >= choices.count || favourites.isEmpty {
+            guard let choice = choices.first(where: { $0.0.id == rotation[turn].id }) else { return nil }
+            standard = choice
+        } else {
+            standard = favourites[(wave + day) % favourites.count]
+        }
+        let preferred = choices.first { item, recipe in
+            item.id == usual && item.price <= recipe.fairLimit && available(recipe) > 0
+        }
+        let before = report
+        var firstSale: MenuItem?
         let working = staff.filter { !$0.resting }
         let skill = working.reduce(0) { $0 + $1.skill }
         let tired = working.filter { $0.energy < 50 }.count
@@ -73,10 +94,8 @@ extension GameState {
         var regular = 0
         var accepted = 0
         for order in 0..<waveSize {
-            let crowd = customer(order)
-            let favourites = choices.filter { $0.1.audience == crowd }
-            let options = favourites.isEmpty ? choices : favourites
-            let (item, recipe) = options[(tick / 8 + day + order) % options.count]
+            let (item, recipe) = order == 0 ? preferred ?? standard : standard
+            let crowd = order == 0 && preferred != nil ? recipe.audience : customer
             report.service?.crowds[crowd.rawValue, default: 0] += 1
             let reason: ServiceLedger.Reason
             let extra = max(0, item.price - recipe.fairLimit)
@@ -101,6 +120,10 @@ extension GameState {
                 let missing = recipe.ingredients.filter { quantity($0.key) < $0.value }.keys
                 if missing.isEmpty {
                     sell(item, recipe: recipe)
+                    if order == 0 { firstSale = item }
+                    if (wave + order) % 2 == 1, let pair = pairingAddOn(for: recipe.id) {
+                        sell(pair.item, recipe: pair.recipe, addOn: true)
+                    }
                     continue
                 }
                 reason = .stock(Array(missing))
@@ -109,5 +132,12 @@ extension GameState {
             report.service?.missed(item, reason: reason, at: tick)
         }
         stock.removeAll { $0.quantity <= 0 }
+        // Named guests have their own portrait. Keep their receipt in the
+        // totals so ServicePlan can exclude just that guest from the replay.
+        let batch = ServiceBatch(tick: tick, recipeID: standard.0.id,
+                                 served: report.served - before.served, missed: report.missed - before.missed,
+                                 neighbourServed: usual == nil ? nil : firstSale != nil)
+        serviceBatches = Array((serviceBatches ?? []).suffix(2)) + [batch]
+        return firstSale
     }
 }
