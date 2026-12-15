@@ -4,25 +4,28 @@ struct MenuPanel: View {
     @Bindable var store: GameStore
     var body: some View {
         VStack(alignment:.leading,spacing:14) {
-            Text("Little treats, made with care. Prices and recipes can be changed before opening.").font(.system(size:11,design:.rounded))
+            Text("Set prices before opening. See Pantry → Forecast for demand.").font(.system(size:11,design:.rounded))
             ForEach(store.game.menu.indices,id:\.self) { index in
                 let item = store.game.menu[index]
-                let recipe = Recipe.all.first { $0.id == item.id }!
-                VStack(alignment:.leading,spacing:7) {
-                    HStack {
-                        Toggle(isOn:$store.game.menu[index].enabled) {
-                            Text(item.name).font(.system(size:14,weight:.bold,design:.serif))
-                        }.tint(Color.moss).disabled(store.game.phase != .preparation)
+                if let recipe = Recipe.all.first(where: { $0.id == item.id }) {
+                    VStack(alignment:.leading,spacing:7) {
+                        HStack {
+                            Toggle(isOn:$store.game.menu[index].enabled) {
+                                Text(item.name).font(.system(size:14,weight:.bold,design:.serif))
+                            }.tint(Color.moss).disabled(store.game.phase != .preparation)
+                        }
+                        Text("Co-op margin \(item.price - recipe.localCost) each · Above \(recipe.fairLimit) some guests pass.")
+                            .font(.system(size: 11, weight: .semibold, design: .rounded))
+                        Text(ingredientDescription(recipe)).font(.system(size:10,design:.rounded)).foregroundStyle(Color.moss)
+                        TextField("Recipe name",text:$store.game.menu[index].name).textFieldStyle(.roundedBorder).font(.system(size:12,design:.rounded)).disabled(store.game.phase != .preparation)
+                        HStack {
+                            Text("\(store.game.available(recipe)) portions ready").font(.system(size:11,design:.rounded))
+                            Spacer()
+                            Button { store.game.menu[index].price = max(1,item.price-1); store.save() } label:{Image(systemName:"minus")}.buttonStyle(CozyButtonStyle()).accessibilityLabel("Lower \(recipe.name) price")
+                            Text("\(item.price)").font(.system(size:14,weight:.bold,design:.rounded)).frame(minWidth:22)
+                            Button { store.game.menu[index].price = min(50,item.price+1); store.save() } label:{Image(systemName:"plus")}.buttonStyle(CozyButtonStyle()).accessibilityLabel("Raise \(recipe.name) price")
+                        }.disabled(store.game.phase != .preparation)
                     }
-                    Text(ingredientDescription(recipe)).font(.system(size:10,design:.rounded)).foregroundStyle(Color.moss)
-                    TextField("Recipe name",text:$store.game.menu[index].name).textFieldStyle(.roundedBorder).font(.system(size:12,design:.rounded)).disabled(store.game.phase != .preparation)
-                    HStack {
-                        Text("\(store.game.available(recipe)) portions ready").font(.system(size:11,design:.rounded))
-                        Spacer()
-                        Button { store.game.menu[index].price = max(1,item.price-1); store.save() } label:{Image(systemName:"minus")}.buttonStyle(CozyButtonStyle()).accessibilityLabel("Lower \(recipe.name) price")
-                        Text("\(item.price)").font(.system(size:14,weight:.bold,design:.rounded)).frame(minWidth:22)
-                        Button { store.game.menu[index].price = min(50,item.price+1); store.save() } label:{Image(systemName:"plus")}.buttonStyle(CozyButtonStyle()).accessibilityLabel("Raise \(recipe.name) price")
-                    }.disabled(store.game.phase != .preparation)
                 }
                 Divider()
             }
@@ -91,6 +94,7 @@ struct StaffPanel: View {
                         Button("Train · 45") { store.perform { $0.train(cat.id) } }.buttonStyle(CozyButtonStyle()).disabled(cat.skill>=5)
                     }
                     Text("Skill \(cat.skill)/5 · Training improves service and fair pay.").font(.system(size:10,design:.rounded))
+                    CraftLessons(store: store, cat: cat)
                 }.disabled(store.game.phase != .preparation)
                 Divider()
             }
@@ -127,6 +131,29 @@ struct StaffPanel: View {
 }
 struct PantryPanel: View {
     @Bindable var store: GameStore
+    @State private var section: Int
+    init(store: GameStore) {
+        self.store = store
+        _section = State(initialValue: store.game.lowStock ? 1 : 0)
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Picker("Pantry", selection: $section) {
+                Text("Stock").tag(0)
+                Text(store.game.phase == .preparation ? "Forecast" : "Service").tag(1)
+                Text("Kitchen").tag(2)
+            }.pickerStyle(.segmented)
+            switch section {
+            case 1: PlanningPanel(store: store)
+            case 2: KitchenPanel(store: store)
+            default: SupplyShelves(store: store)
+            }
+        }
+    }
+}
+
+private struct SupplyShelves: View {
+    let store: GameStore
     @State private var artisan = false
     var body: some View {
         VStack(alignment:.leading,spacing:12) {
@@ -169,6 +196,7 @@ struct JournalPanel: View {
                 Text("\(store.location.friendship) · \(store.location.regularVisits) lovely visits").font(.system(size:11,design:.rounded)).foregroundStyle(Color.moss)
                 Text(store.location.regularGiftGiven ? "A little drawing, a favourite seat, a place to belong." : "Keep welcoming your neighbours. Friendships grow a little every day.").font(.system(size:11,design:.rounded))
             }
+            if !store.game.history.isEmpty { GuestBook(game: store.game) }
             Text("A growing neighbourhood").font(.system(size:18,weight:.bold,design:.serif))
             Text("Level \(store.game.level) · \(store.game.reputation) goodwill").font(.system(size:12,weight:.bold,design:.rounded))
             ProgressView(value:Double(store.game.reputation%12),total:12).tint(Color.moss)
