@@ -100,6 +100,8 @@ import OSLog
         neighborhood.weather?.adapt(to:CafeSeason(date:date))
         neighborhood.migrateLegacyStaff()
         neighborhood.migrateLegacyDecor()
+        // Older saves collect stamps and thank-you cards they have already earned, once.
+        neighborhood.recordVillageProgress()
         paused = neighborhood.phase == .service
     }
     func enterCafe() {

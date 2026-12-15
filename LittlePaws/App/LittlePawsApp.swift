@@ -36,6 +36,7 @@ import SwiftUI
             }
             if ProcessInfo.processInfo.arguments.contains("-activity-afternoon") { store.activityAfternoon() }
             store.prepareNeighbourJourney(arguments: ProcessInfo.processInfo.arguments)
+            store.prepareVillageJourney(arguments: ProcessInfo.processInfo.arguments)
             if ProcessInfo.processInfo.arguments.contains("-reading-nook-fixture") {
                 // Two comfy chairs beside the starting lamp, one far from any light.
                 store.game.furniture += [
