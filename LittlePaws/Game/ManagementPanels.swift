@@ -213,6 +213,8 @@ struct CafeSettingsPanel: View {
                 }
             }
             Divider()
+            SoundSettingsSection()
+            Divider()
             Text("Your café waits for you").font(.system(size:17,weight:.bold,design:.serif))
             Text("Everything saves automatically on this device. Time stops when you leave. No accounts, adverts, or paid currency.").font(.system(size:12,design:.rounded)).lineSpacing(3)
             Text("How to play").font(.system(size:17,weight:.bold,design:.serif))
