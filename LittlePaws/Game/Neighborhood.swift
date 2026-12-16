@@ -60,6 +60,8 @@ struct Neighborhood: Codable, Sendable {
     var pausedServiceTime: Double?
     var locations = [CafeLocation(id: "home", state: GameState())]
     var milestones: [String] = []
+    /// Map, community projects, post and achievement stamps. Missing in older saves.
+    var village: VillageRecords?
     var weather: CafeWeather?
     // Missing in existing saves, and after the player skips or finishes the guide.
     var firstDayGuide: FirstDayGuide?
@@ -325,7 +327,7 @@ struct Neighborhood: Codable, Sendable {
                 coins = state.coins
                 locations[i].state = state
             }
-            if tick >= GameState.dayLength { phase = .review; awardMilestones() }
+            if tick >= GameState.dayLength { phase = .review; awardMilestones(); recordVillageProgress() }
         }
     }
     mutating func nextDay(season: CafeSeason = .summer) {

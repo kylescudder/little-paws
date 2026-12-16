@@ -2,8 +2,10 @@ import SwiftUI
 
 struct PlacesPanel: View {
     @Bindable var store: GameStore
+    var openVillage: () -> Void = {}
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
+            VillageLink(store: store, open: openVillage)
             Text("Our neighbourhood").font(.system(size: 21, weight: .bold, design: .serif))
             Text("\(store.neighborhood.locations.count) cafés · \(store.neighborhood.goodwill) goodwill · one shared purse").font(.system(size: 11, weight: .semibold, design: .rounded))
             Text("Visit any time. Managers keep their cafés running while you play; everything pauses when you leave.").font(.system(size: 11, design: .rounded))
@@ -44,7 +46,7 @@ struct PlacesPanel: View {
             if store.neighborhood.locations.count > 1 { transfers }
             Text("Neighbourhood milestones").font(.system(size: 18, weight: .bold, design: .serif))
             Text("A week of welcomes: 150 coins\nThree cafés: 250 coins\nA trusted manager in each: 300 coins").font(.system(size: 11, design: .rounded)).lineSpacing(5)
-            Text("Rewards arrive once, at closing. Afterwards, keep decorating and playing for as long as you like.").font(.system(size: 10, design: .rounded)).foregroundStyle(Color.moss)
+            Text("Rewards arrive once, at closing. Afterwards, keep decorating and playing for as long as you like. The achievement book on the map keeps collecting stamps.").font(.system(size: 10, design: .rounded)).foregroundStyle(Color.moss)
         }
     }
     private var transfers: some View {
