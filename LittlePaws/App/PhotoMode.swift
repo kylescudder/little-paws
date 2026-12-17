@@ -157,7 +157,8 @@ struct AlbumView: View {
                         ForEach(memories) { memory in
                             Button { selected = memory.id } label: {
                                 VStack(alignment: .leading, spacing: 4) {
-                                    AlbumPicture(album: store.album, id: memory.id).frame(height: 84).clipped()
+                                    Color.clear.frame(height: 84).frame(maxWidth: .infinity)
+                                        .overlay { AlbumPicture(album: store.album, id: memory.id) }.clipped()
                                     Text(memory.kind == .day ? "Day \(memory.day) memory" : "Photo · Day \(memory.day)")
                                         .font(.system(size: 10, weight: .bold, design: .rounded))
                                 }
