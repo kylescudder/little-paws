@@ -97,10 +97,16 @@ struct CafeScene: View {
                 Button("Meet the cats") { onRoomTap(.team) }
                 Button("Check pantry") { onRoomTap(.pantry) }
             }
-            .accessibilityLabel("\(store.game.cafeName) café floor, \(store.game.seats) seats, \(store.game.furniture.count) decorations, \(store.game.readingNooks.count) reading \(store.game.readingNooks.count == 1 ? "nook" : "nooks"), \(store.season.rawValue), \(store.weather.kind.label) outside" + (store.location.seatedNeighbours.isEmpty ? "" : ", visiting " + store.location.seatedNeighbours.map(\.name).joined(separator: ", ")) + service.activityDescription(store.game, operating: store.location.operating))
+            .accessibilityLabel("\(store.game.cafeName) café floor, \(store.game.seats) seats, \(store.game.furniture.count) decorations, \(store.game.readingNooks.count) reading \(store.game.readingNooks.count == 1 ? "nook" : "nooks"), \(store.season.rawValue), \(store.weather.kind.label) outside\(patioLabel)" + (store.location.seatedNeighbours.isEmpty ? "" : ", visiting " + store.location.seatedNeighbours.map(\.name).joined(separator: ", ")) + service.activityDescription(store.game, operating: store.location.operating))
             .accessibilityValue(service.open ? service.frame(at: sceneTime(.now), reduced: motionIsReduced).description(menu: store.game.menu) : "")
             .accessibilityHint(store.restyling ? "Tap a piece in your café to restyle it" : store.removing ? "Tap a piece to store it" : store.selectedFurniture == nil ? "Drag to look around, pinch to zoom. Choose Decorate to arrange furniture" : (store.selectedFurniture.flatMap { Furniture.find($0).activityHint } ?? "Tap an empty floor tile to place your furniture"))
         }
+    }
+    private var patioLabel: String {
+        let game = store.game
+        guard !game.patioTables.isEmpty else { return "" }
+        let seated = store.location.operating || game.phase == .review ? game.seatedPatioTables(weather: store.weather.kind) : 0
+        return ", \(seated) of \(game.patioTables.count) patio \(game.patioTables.count == 1 ? "table" : "tables") in use"
     }
     /// How the room fills a view, shared with photo mode so a picture frames exactly what the player sees.
     static func framing(layout: CafeLayout, service: ServicePlan, size: CGSize) -> (fill: CGFloat, raise: CGFloat) {
@@ -263,7 +269,9 @@ struct CafeScene: View {
             if open.right { p.rect(rect.maxX,top,10,bottom-top,facade.main); p.rect(rect.maxX+2,top,3,bottom-top-(open.front ? 9 : 0),facade.light) }
         }
         p.rect(342,282,76,6,"D3B68B"); p.rect(348,288,64,5,"BCA77F")
-        if let outside = game.exterior { p.sceneExterior(outside,layout:layout,season:season,foreground:true) }
+        // Patio guests sit out only on dry days, and only while this café is open or in its review.
+        let patioGuests = store.location.operating || game.phase == .review ? game.seatedPatioGuests(weather:weather.kind) : [:]
+        if let outside = game.exterior { p.sceneExterior(outside,layout:layout,season:season,foreground:true,guests:patioGuests,time:time) }
         // The room is dim by default so light has somewhere to fall. A darkness layer covers the
         // interior, then windows and placed lamps erase stepped pools from it. The glass is cut out
         // so indoor shade never washes over the cool weather outside.

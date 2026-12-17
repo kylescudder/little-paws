@@ -11,7 +11,7 @@ struct CafePhoto: View {
     var body: some View {
         ZStack(alignment: .bottom) {
             if outside {
-                StreetView(game: store.game, season: store.season, weather: store.weather)
+                StreetView(game: store.game, season: store.season, weather: store.weather, guestsWelcome: store.location.operating)
             } else {
                 Canvas { context, size in
                     let layout = CafeLayout(store.game)
@@ -72,7 +72,7 @@ struct PhotoModeControls: View {
     var body: some View {
         ZStack {
             if outside {
-                StreetView(game: store.game, season: store.season, weather: store.weather)
+                StreetView(game: store.game, season: store.season, weather: store.weather, guestsWelcome: store.location.operating)
                     .ignoresSafeArea()
                     .onTapGesture { showControls.toggle() }
             }

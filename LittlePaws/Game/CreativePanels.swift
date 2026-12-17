@@ -67,7 +67,7 @@ struct OutsidePanel: View {
     var body: some View {
         let outside = store.game.exteriorOrDefault
         VStack(alignment: .leading, spacing: 11) {
-            StreetView(game: store.game, season: store.season, weather: store.weather)
+            StreetView(game: store.game, season: store.season, weather: store.weather, guestsWelcome: store.location.operating)
                 .frame(height: 138).clipShape(RoundedRectangle(cornerRadius: 8))
                 .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.ink.opacity(0.25), lineWidth: 1))
             Text("Paint, awnings, signs, beds and paving are free. Patio pieces come from your stored furniture.")
@@ -97,6 +97,9 @@ struct OutsidePanel: View {
             chips(CafeExterior.Bed.allCases, selected: outside.rightBed, title: \.name, label: { "Right bed \($0.name)" }) { bed in store.finishExterior { $0.rightBed = bed } }
             heading("Patio", "\(outside.patio.count) \(outside.patio.count == 1 ? "piece" : "pieces") · \(outside.patioSeats) seats outside")
                 .accessibilityIdentifier("patioSummary")
+            Text("Each patio table welcomes a pair of guests during service, up to three tables. On rain or snow days they sit inside instead, so no visit is lost.")
+                .font(.system(size: 10, design: .rounded)).foregroundStyle(Color.moss)
+                .accessibilityIdentifier("patioDiningHint")
             chips(CafeExterior.Paving.allCases, selected: outside.paving, title: \.name, label: { "\($0.name) paving" }) { paving in store.finishExterior { $0.paving = paving } }
             patio(outside)
         }

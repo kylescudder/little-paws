@@ -17,7 +17,7 @@ enum Rush: String, CaseIterable, Codable, Sendable {
 }
 
 enum Crowd: String, CaseIterable, Sendable {
-    case commuters = "Commuters", neighbours = "Bakery fans", walkers = "Tea drinkers", readers = "Reader orders", visits = "Special visits"
+    case commuters = "Commuters", neighbours = "Bakery fans", walkers = "Tea drinkers", readers = "Reader orders", patio = "Patio guests", visits = "Special visits"
 }
 
 extension Recipe {

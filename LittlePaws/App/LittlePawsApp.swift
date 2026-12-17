@@ -54,6 +54,32 @@ import SwiftUI
                 for index in store.game.menu.indices { store.game.menu[index].enabled = store.game.menu[index].id == "bun" }
                 store.save()
             }
+            if ProcessInfo.processInfo.arguments.contains("-patio-fixture") {
+                // Two tables with chairs beside them and a plant, set out on a brick patio.
+                var outside = CafeExterior()
+                outside.facade = .sage
+                outside.awning = .scalloped
+                outside.awningColor = .cream
+                outside.leftBed = .roses
+                outside.rightBed = .herbs
+                outside.patio = [
+                    .init(furnitureID: "wood-chair", column: 0, row: 0, look: .init(style: "spindle", palette: "honey")),
+                    .init(furnitureID: "wood-table", column: 1, row: 0, look: .init(style: "picnic", palette: "honey")),
+                    .init(furnitureID: "plant-large", column: 2, row: 0, look: .init(style: "wildflowers", palette: "basket")),
+                    .init(furnitureID: "cloth-table", column: 4, row: 0, look: .init(style: "gingham", palette: "sage")),
+                    .init(furnitureID: "wood-chair", column: 5, row: 0, look: .init(style: "spindle", palette: "sage"))
+                ]
+                store.game.exterior = outside
+                store.save()
+            }
+            if ProcessInfo.processInfo.arguments.contains("-patio-late-service") {
+                // Runs the real simulation to a few seconds before close, so the review counts real guests.
+                store.neighborhood.firstDayGuide = nil
+                store.open()
+                store.neighborhood.advance(GameState.dayLength - 6)
+                store.paused = false
+                store.save()
+            }
             for name in DecorShowcase.rooms.keys where ProcessInfo.processInfo.arguments.contains("-decor-room-\(name)") {
                 DecorShowcase.apply(name, to: store)
             }
