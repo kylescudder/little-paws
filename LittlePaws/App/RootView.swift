@@ -12,6 +12,7 @@ struct RootView: View {
     let store: GameStore
     @State private var showingMenu = true
     @State private var showSaveWarning = false
+    @State private var sound = SoundDirector()
 
     var body: some View {
         ZStack {
@@ -29,6 +30,8 @@ struct RootView: View {
                 }
             }
         }
+        .environment(sound)
+        .soundscape(store: store, sound: sound, inCafe: !showingMenu)
         .onAppear { showSaveWarning = store.saveWarning != nil }
         .alert("Saved café needs attention", isPresented: $showSaveWarning) {
             Button("Keep original save safe") { }
