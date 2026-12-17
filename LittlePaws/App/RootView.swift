@@ -24,7 +24,7 @@ struct RootView: View {
                 CafeView(store: store) {
                     store.paused = true
                     store.stopDecorating()
-                    store.save()
+                    if store.sandbox { store.leaveSandbox() } else { store.save() }
                     showingMenu = true
                 }
             }
@@ -41,6 +41,10 @@ private struct CafeView: View {
     let returnToMenu: () -> Void
     @State private var panel: GamePanel?
     @State private var camera = CafeCamera()
+    @State private var photoMode = false
+    @State private var photoControls = true
+    @State private var photoOutside = false
+    @State private var pausedBeforePhoto = true
     @Environment(\.scenePhase) private var scenePhase
     private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
     private var isDecorating: Bool { store.isDecorating }
@@ -63,6 +67,7 @@ private struct CafeView: View {
             let panelHeight = max(140, geometry.size.height - 122)
             ZStack(alignment: .topLeading) {
                 CafeScene(store: store, camera: $camera) { interaction in
+                    if photoMode { photoControls.toggle(); return }
                     switch interaction {
                     case .background: panel = nil
                     case .menu: panel = .menu
@@ -72,41 +77,48 @@ private struct CafeView: View {
                 }
                 .ignoresSafeArea()
 
-                VStack(spacing: 8) {
-                    if store.game.phase != .review { header }
-                    Spacer(minLength: 0)
-                    if let tutorialTip {
-                        FirstDayCard(tip: tutorialTip, skip: store.skipTutorial)
-                            .frame(width: min(340, geometry.size.width - panelWidth - 36))
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                if photoMode {
+                    PhotoModeControls(store: store, camera: camera, screen: CGSize(
+                        width: geometry.size.width + geometry.safeAreaInsets.leading + geometry.safeAreaInsets.trailing,
+                        height: geometry.size.height + geometry.safeAreaInsets.top + geometry.safeAreaInsets.bottom),
+                        outside: $photoOutside, showControls: $photoControls, exit: leavePhotoMode)
+                } else {
+                    VStack(spacing: 8) {
+                        if store.game.phase != .review { header }
+                        Spacer(minLength: 0)
+                        if let tutorialTip {
+                            FirstDayCard(tip: tutorialTip, skip: store.skipTutorial)
+                                .frame(width: min(340, geometry.size.width - panelWidth - 36))
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        if panel == nil && !isDecorating, let event = store.game.event {
+                            Button {
+                                store.game.resolveEvent()
+                                store.save()
+                            } label: {
+                                Label(event.action, systemImage: "heart.fill")
+                            }.buttonStyle(CozyButtonStyle()).floatingPaper(radius: 10)
+                        }
+                        if isDecorating { placementDock }
+                        else { footer }
+                    }.padding(.horizontal, 12).padding(.vertical, 8)
+
+                    if let panel {
+                        managementPanel(panel)
+                            .frame(width: panelWidth, height: panelHeight)
+                            .floatingPaper(radius: 12)
+                            .position(x: geometry.size.width - panelWidth / 2 - 12, y: 62 + panelHeight / 2)
                     }
-                    if panel == nil && !isDecorating, let event = store.game.event {
-                        Button {
-                            store.game.resolveEvent()
-                            store.save()
-                        } label: {
-                            Label(event.action, systemImage: "heart.fill")
-                        }.buttonStyle(CozyButtonStyle()).floatingPaper(radius: 10)
+
+                    if camera != CafeCamera() {
+                        Button { camera = CafeCamera() } label: {
+                            Image(systemName: "viewfinder").frame(width: 42, height: 42)
+                        }.buttonStyle(.plain).floatingPaper(radius: 12)
+                            .accessibilityLabel("Reset café view")
+                            .position(x: 34, y: 84)
                     }
-                    if isDecorating { placementDock }
-                    else { footer }
-                }.padding(.horizontal, 12).padding(.vertical, 8)
 
-                if let panel {
-                    managementPanel(panel)
-                        .frame(width: panelWidth, height: panelHeight)
-                        .floatingPaper(radius: 12)
-                        .position(x: geometry.size.width - panelWidth / 2 - 12, y: 62 + panelHeight / 2)
                 }
-
-                if camera != CafeCamera() {
-                    Button { camera = CafeCamera() } label: {
-                        Image(systemName: "viewfinder").frame(width: 42, height: 42)
-                    }.buttonStyle(.plain).floatingPaper(radius: 12)
-                        .accessibilityLabel("Reset café view")
-                        .position(x: 34, y: 84)
-                }
-
                 if let message = store.message {
                     HStack(spacing: 12) {
                         Text(message).font(.system(size: 12, weight: .semibold, design: .rounded))
@@ -118,7 +130,7 @@ private struct CafeView: View {
             }
             .foregroundStyle(Color.ink)
             .font(.system(size: 13, design: .rounded))
-            .overlay { if store.game.phase == .review { reportOverlay } }
+            .overlay { if store.game.phase == .review && !photoMode { reportOverlay } }
         }
         .onReceive(timer) { _ in if scenePhase == .active { store.refreshCalendar(); store.tick() } }
         .onChange(of: scenePhase) { _, phase in if phase != .active { store.paused = true; store.save() } else { store.refreshCalendar() } }
@@ -131,6 +143,21 @@ private struct CafeView: View {
         }
     }
 
+    /// Photo mode freezes service while the player frames a shot, then restores what was running.
+    private func enterPhotoMode() {
+        panel = nil
+        store.stopDecorating()
+        pausedBeforePhoto = store.paused
+        if store.game.phase == .service { store.paused = true }
+        photoControls = true
+        photoOutside = false
+        photoMode = true
+    }
+    private func leavePhotoMode() {
+        photoMode = false
+        if store.game.phase == .service { store.paused = pausedBeforePhoto }
+    }
+
     private var header: some View {
         HStack(alignment: .top, spacing: 8) {
             HStack(spacing: 4) {
@@ -140,7 +167,13 @@ private struct CafeView: View {
                         .frame(width: 44, height: 44).contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityLabel("Main menu")
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(store.game.cafeName).font(.system(size: 19, weight: .bold, design: .serif)).lineLimit(1)
+                    HStack(spacing: 6) {
+                        Text(store.game.cafeName).font(.system(size: 19, weight: .bold, design: .serif)).lineLimit(1)
+                        Button(action: enterPhotoMode) {
+                            Image(systemName: "camera").font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.moss)
+                                .frame(width: 30, height: 28).contentShape(Rectangle())
+                        }.buttonStyle(.plain).accessibilityLabel("Photo mode").accessibilityIdentifier("photoMode")
+                    }
                     HStack(spacing: 8) {
                         Text("\(store.game.seats) comfy seats")
                         Text("\(store.game.staff.count) helping paws")
@@ -148,7 +181,7 @@ private struct CafeView: View {
                 }
             }.padding(.trailing, 12).padding(.vertical, 2).floatingPaper(radius: 12)
             Spacer(minLength: 6)
-            Label("\(store.game.coins)", systemImage: "circle.fill")
+            Label(store.sandbox ? "∞ Sandbox" : "\(store.game.coins)", systemImage: "circle.fill")
                 .font(.system(size: 14, weight: .bold, design: .rounded))
                 .foregroundStyle(Color(hex: "99733E"))
                 .padding(.horizontal, 11).frame(height: 44).floatingPaper(radius: 12)
@@ -236,6 +269,7 @@ private struct CafeView: View {
                     if store.restyling { store.restyle(look) } else { store.choose(look, for: target.item.id) }
                 }
             } else { Spacer(minLength: 4) }
+            DesignHistoryButtons(store: store).fixedSize()
             Button("Catalogue") {
                 store.stopDecorating()
                 panel = .decorate
@@ -293,6 +327,10 @@ private struct CafeView: View {
                         Text(readers == 1 ? "A reader stayed all afternoon in your lamplit nook." : "\(readers) readers stayed all afternoon in your lamplit nooks.").font(.system(size:11,design:.rounded))
                     }
                     if store.game.report.missed > 0 { Text("\(store.game.report.missed) orders couldn't be served. Check stock and prices tomorrow.").font(.system(size:11,design:.rounded)).multilineTextAlignment(.center) }
+                    if store.creative.album.contains(where: { $0.kind == .day && $0.day == store.game.day }) {
+                        Label("A picture of today is in your album.", systemImage: "photo").font(.system(size:11,design:.rounded))
+                            .accessibilityIdentifier("dayMemoryNote")
+                    }
                     if store.game.report.grant > 0 { Text("The neighbourhood fund sent \(store.game.report.grant) coins to help you along.").font(.system(size:11,design:.rounded)) }
                     if store.neighborhood.locations.count > 1 {
                         VStack(alignment: .leading, spacing: 6) {

@@ -33,31 +33,56 @@ import OSLog
     var saveWarning: String?
     private(set) var hasStarted = false
     var location: CafeLocation { neighborhood.locations[neighborhood.activeIndex] }
-    private let saveURL: URL
+    let library: SaveLibrary
+    private(set) var slot: SaveSlot = .first
+    private var lastSave: Data?
+    var sandbox: Bool { slot == .sandbox }
+    // Replenish after each transaction. Even a full street of purchases fits within this allowance.
+    let creativePurse = 1_000_000
+    /// Decorating undo and redo for the café on screen. Not saved: a relaunch starts fresh.
+    var designHistory = DesignHistory()
+    var designBaseline: DesignSnapshot?
     private let logger = Logger(subsystem: "uk.co.kylescudder.littlepaws", category: "Save")
     init(saveURL: URL? = nil, date: Date = Date()) {
         calendarDate = date
-        self.saveURL = saveURL ?? URL.documentsDirectory.appending(path: "little-paws-v1.json")
-        do {
-            if FileManager.default.fileExists(atPath: self.saveURL.path) {
-                let data = try Data(contentsOf: self.saveURL)
-                if let decoded = try? JSONDecoder().decode(Neighborhood.self, from: data) {
-                    guard decoded.version == 2, !decoded.locations.isEmpty,
-                          decoded.locations.contains(where: { $0.id == decoded.activeID }),
-                          Set(decoded.locations.map(\.id)).count == decoded.locations.count else { throw CocoaError(.fileReadCorruptFile) }
-                    neighborhood = decoded
-                } else {
-                    let legacy = try JSONDecoder().decode(GameState.self, from: data)
-                    guard legacy.version == 1 else { throw CocoaError(.fileReadCorruptFile) }
-                    neighborhood = Neighborhood(legacy: legacy)
-                }
-                hasStarted = true
-            } else { neighborhood = Neighborhood() }
-        } catch {
-            neighborhood = Neighborhood()
-            saveWarning = "Your saved café could not be read. It has been kept on disk. Changes will not overwrite it."
-            logger.error("Save load failed: \(error.localizedDescription)")
+        library = SaveLibrary(original: saveURL ?? URL.documentsDirectory.appending(path: "little-paws-v1.json"))
+        neighborhood = Neighborhood()
+        let preferred = library.lastPlayed
+        if !selectSlot(preferred) {
+            slot = preferred
+            saveWarning = "This save could not be read. It has been kept on disk. Open Save slots to recover it or choose another café."
+            message = nil
         }
+    }
+
+    @discardableResult func selectSlot(_ target: SaveSlot, restore: Bool = false) -> Bool {
+        if hasStarted && saveWarning == nil && !save() { return false }
+        do {
+            if restore { try library.restore(target) }
+            let (world, bytes) = try library.read(target)
+            slot = target
+            neighborhood = world
+            lastSave = bytes
+            hasStarted = bytes != nil
+            saveWarning = nil
+            message = nil
+            stopDecorating()
+            chosenLooks = [:]
+            speed = 1
+            if sandbox { neighborhood.coins = creativePurse }
+            prepareLoadedGame(date: calendarDate)
+            designHistory = DesignHistory()
+            designBaseline = nil
+            trackDesign()
+            return true
+        } catch {
+            message = "Couldn’t load this café. Your other saves are safe."
+            logger.error("Save load failed: \(error.localizedDescription)")
+            return false
+        }
+    }
+
+    private func prepareLoadedGame(date: Date) {
         if neighborhood.weather == nil {
             let parts = Calendar.current.dateComponents([.year,.month,.day], from: date)
             let seed = (parts.year ?? 2026) * 10000 + (parts.month ?? 1) * 100 + (parts.day ?? 1)
@@ -72,11 +97,38 @@ import OSLog
         refreshCalendar()
         if !hasStarted {
             hasStarted = true
-            if game.day == 1, game.phase == .preparation {
+            if !sandbox, game.day == 1, game.phase == .preparation {
                 neighborhood.firstDayGuide = FirstDayGuide()
             }
             save()
         }
+        if !sandbox, saveWarning == nil, lastSave != nil, library.lastPlayed != slot {
+            do { try slot.rawValue.write(to: library.selector, atomically: true, encoding: .utf8) }
+            catch { message = "Continue couldn’t be updated. Find this café in Save slots." }
+        }
+    }
+    /// Leaving the sandbox returns to the last regular café, so Continue never opens the sandbox.
+    func leaveSandbox() {
+        guard sandbox else { return }
+        let regular = library.lastPlayed
+        if !selectSlot(regular) {
+            slot = regular
+            neighborhood = Neighborhood()
+            hasStarted = false
+            saveWarning = "This save could not be read. It has been kept on disk. Open Save slots to recover it or choose another café."
+        }
+    }
+    /// Empties a slot the player has confirmed, then opens it fresh. Other slots are untouched.
+    @discardableResult func startOver(_ target: SaveSlot) -> Bool {
+        if target != slot, hasStarted, saveWarning == nil, !save() { return false }
+        do { try library.reset(target) }
+        catch {
+            message = "That slot couldn’t be cleared. Your saves are unchanged."
+            logger.error("Slot reset failed: \(error.localizedDescription)")
+            return false
+        }
+        if target == slot { hasStarted = false; saveWarning = nil; lastSave = nil }
+        return selectSlot(target)
     }
     func visitedPanel(_ panel: GamePanel) {
         guard game.phase == .preparation, var guide = neighborhood.firstDayGuide,
@@ -97,12 +149,18 @@ import OSLog
             if previous != neighborhood.weather { save() }
         }
     }
-    func save() {
-        guard saveWarning == nil else { return }
-        do { try JSONEncoder().encode(neighborhood).write(to: saveURL, options: .atomic) }
+    @discardableResult func save() -> Bool {
+        trackDesign()
+        guard saveWarning == nil else { return false }
+        if sandbox { neighborhood.coins = creativePurse }
+        do {
+            lastSave = try library.write(neighborhood, slot: slot, previous: lastSave)
+            return true
+        }
         catch {
             message = "Your café could not be saved. Please check device storage."
             logger.error("Save failed: \(error.localizedDescription)")
+            return false
         }
     }
     func perform(_ action: (inout GameState) -> String?) {
@@ -149,6 +207,7 @@ import OSLog
     func tick() {
         guard !paused, neighborhood.phase == .service else { return }
         neighborhood.advance(speed)
+        if neighborhood.phase == .review { recordDayMemory() }
         if neighborhood.tick % 5 == 0 || neighborhood.phase == .review { save() }
     }
     func open() {
