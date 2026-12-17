@@ -10,7 +10,8 @@ jobs:
     # Little Paws has no site; its end-to-end tests are the UI journeys
     # through the real app. On this image they take about an hour, plus
     # the build, so the job allows two. Each test gets its own time limit
-    # below, so a stuck journey fails by itself instead of using up the job.
+    # below, so a stuck journey fails by itself instead of using up the job,
+    # and the test step stops in time for the evidence to be saved.
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -22,6 +23,7 @@ jobs:
           cp Config/Secrets.xcconfig.example Config/Secrets.xcconfig
           xcodegen generate
       - name: Run end-to-end tests
+        timeout-minutes: 105
         run: |
           set -o pipefail
           mkdir -p .artifacts/e2e-ci
