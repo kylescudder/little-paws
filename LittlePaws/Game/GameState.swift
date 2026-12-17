@@ -64,6 +64,10 @@ struct DayReport: Codable, Sendable {
     var service: ServiceLedger?
     var notice: Rush?
     var reward: Int?
+    /// Guests served at patio tables. Missing in saves from before outdoor dining.
+    var patioGuests: Int?
+    /// Patio guests who sat inside instead because of rain or snow. Missing in older saves.
+    var shelteredGuests: Int?
     var profit: Int { revenue - wages - upkeep - supplies - investments - publicity }
 }
 struct GameEvent: Codable, Sendable {
@@ -154,6 +158,26 @@ struct GameState: Codable, Sendable {
     func readerIsSeated(_ index: Int) -> Bool {
         (phase == .service && tick >= Self.readerArrival(index)) || (phase == .review && report.served > 0)
     }
+    static let maxPatioTables = 3
+    static let guestsPerPatioTable = 2
+    static let patioRefillDelay = 100
+    /// Tables set out on the patio welcome a pair of guests each, up to three tables, from the
+    /// lowest spot up. Chairs, plants and lamps only make the patio prettier.
+    var patioTables: [PlacedFurniture] {
+        Array((exterior?.patio ?? []).filter { $0.item.category == .tables }.sorted { $0.column < $1.column }.prefix(Self.maxPatioTables))
+    }
+    static func patioArrival(_ index: Int) -> Int { 55 + index * 40 }
+    /// Rain and snow send patio guests to a seat indoors. They still visit and order exactly as on a dry day.
+    static func guestsPreferIndoors(_ weather: WeatherKind) -> Bool { weather == .rain || weather == .snow }
+    func patioGuestsSeated(_ index: Int, weather: WeatherKind) -> Bool {
+        guard patioTables.indices.contains(index), !Self.guestsPreferIndoors(weather) else { return false }
+        return (phase == .service && tick >= Self.patioArrival(index)) || (phase == .review && (report.patioGuests ?? 0) > 0)
+    }
+    func seatedPatioTables(weather: WeatherKind) -> Int { seatedPatioGuests(weather: weather).count }
+    /// Patio tables with guests at them right now, keyed by the table's placed id, valued by arrival order.
+    func seatedPatioGuests(weather: WeatherKind) -> [String: Int] {
+        Dictionary(uniqueKeysWithValues: patioTables.enumerated().filter { patioGuestsSeated($0.offset, weather: weather) }.map { ($0.element.id, $0.offset) })
+    }
     func quantity(_ ingredient: String) -> Int { stock.filter { $0.ingredient == ingredient && $0.expires > day }.reduce(0) { $0 + $1.quantity } }
     func available(_ recipe: Recipe) -> Int { recipe.ingredients.map { quantity($0.key) / $0.value }.min() ?? 0 }
     mutating func note(_ text: String) { journal.insert(text, at: 0); journal = Array(journal.prefix(30)) }
@@ -168,7 +192,8 @@ struct GameState: Codable, Sendable {
         return nil
     }
     @discardableResult
-    mutating func advance(_ seconds: Int = 1, usual: String? = nil) -> MenuItem? {
+    /// Advances service by whole seconds. The day's weather only decides where patio guests sit.
+    mutating func advance(_ seconds: Int = 1, usual: String? = nil, weather: WeatherKind = .clear) -> MenuItem? {
         guard phase == .service else { return nil }
         var firstSale: MenuItem?
         let readers = readingNooks.indices
@@ -189,6 +214,9 @@ struct GameState: Codable, Sendable {
             }
             if tick == FurnitureActivity.Kind.request.arrival || tick == FurnitureActivity.Kind.pastry.arrival {
                 serveFurnitureVisit()
+            }
+            for index in patioTables.indices where tick == Self.patioArrival(index) || tick == Self.patioArrival(index) + Self.patioRefillDelay {
+                servePatio(index, weather: weather)
             }
             if tick == 100 {
                 event = .init(title: "A little kindness", body: "A friend spots a neighbour sheltering from the rain. There is room for one more cup.", action: "Offer a warm welcome")
@@ -242,6 +270,22 @@ struct GameState: Codable, Sendable {
         }
         return nil
     }
+    /// Each guest at a patio table orders from the café's own menu, stock and prices. With nothing
+    /// in stock or fairly priced they simply enjoy the air: an empty cup is never a missed order.
+    /// On rain or snow days the same guests take a seat inside, so the weather never costs a visit.
+    private mutating func servePatio(_ index: Int, weather: WeatherKind) {
+        guard patioTables.indices.contains(index) else { return }
+        let enabled = menu.filter(\.enabled).map(\.id)
+        guard !enabled.isEmpty else { return }
+        let round = tick >= Self.patioArrival(index) + Self.patioRefillDelay ? 1 : 0
+        for guest in 0..<Self.guestsPerPatioTable {
+            let start = index * 2 + guest + round + day
+            let preferences = enabled.indices.map { enabled[(start + $0) % enabled.count] }
+            guard serveOptionalOrder(preferences, crowd: .patio) != nil else { continue }
+            if Self.guestsPreferIndoors(weather) { report.shelteredGuests = (report.shelteredGuests ?? 0) + 1 }
+            else { report.patioGuests = (report.patioGuests ?? 0) + 1 }
+        }
+    }
     mutating func resolveEvent() {
         guard event != nil else { return }
         reputation += 2
@@ -273,6 +317,8 @@ struct GameState: Codable, Sendable {
         }
         let readers = readingNooks.count
         if readers > 0 { note(readers == 1 ? "A reader lost the afternoon to a good book by lamplight." : "\(readers) readers lost the afternoon to good books by lamplight.") }
+        if let outside = report.patioGuests, outside > 0 { note(outside == 1 ? "A guest took their cup out to the patio." : "\(outside) guests took their cups out to the patio and lingered in the fresh air.") }
+        if let inside = report.shelteredGuests, inside > 0 { note("The patio stayed quiet today. \(inside) \(inside == 1 ? "guest" : "guests") who might have sat outside found a cosy seat indoors instead.") }
         note("Day \(day): \(report.served) happy visits, \(report.revenue) coins earned. Every cat has been paid.")
     }
     mutating func nextDay(season: CafeSeason? = nil) {

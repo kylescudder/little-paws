@@ -358,6 +358,14 @@ private struct CafeView: View {
                     }
                     CelebrationReviewNote(location: store.location)
                     VillageReviewNote(world: store.neighborhood)
+                    if let outside = store.game.report.patioGuests, outside > 0 {
+                        Text(outside == 1 ? "A guest enjoyed their cup at a patio table." : "\(outside) guests enjoyed their cups at your patio tables.").font(.system(size:11,design:.rounded))
+                            .accessibilityIdentifier("patioReviewNote")
+                    }
+                    if let inside = store.game.report.shelteredGuests, inside > 0 {
+                        Text("The patio stayed quiet. \(inside) \(inside == 1 ? "guest" : "guests") who might have sat outside found a cosy seat indoors.").font(.system(size:11,design:.rounded)).multilineTextAlignment(.center)
+                            .accessibilityIdentifier("patioReviewNote")
+                    }
                     if store.game.report.missed > 0 { Text("\(store.game.report.missed) missed orders · See Reviews for tips.").font(.system(size:11,design:.rounded)).multilineTextAlignment(.center) }
                     if store.creative.album.contains(where: { $0.kind == .day && $0.day == store.game.day }) {
                         Label("A picture of today is in your album.", systemImage: "photo").font(.system(size:11,design:.rounded))

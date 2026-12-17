@@ -7,6 +7,8 @@ struct StreetView: View {
     let season: CafeSeason
     let weather: CafeWeather
     var time: TimeInterval = 0
+    /// False for a café that is resting today: nobody sits on its patio.
+    var guestsWelcome = true
     static let size = CGSize(width: 480, height: 250)
 
     var body: some View {
@@ -14,14 +16,19 @@ struct StreetView: View {
             let scale = max(size.width / Self.size.width, size.height / Self.size.height)
             context.translateBy(x: (size.width - Self.size.width * scale) / 2, y: (size.height - Self.size.height * scale) / 2)
             context.scaleBy(x: scale, y: scale)
-            PixelPainter(context: context).streetFront(game: game, season: season, weather: weather, time: time)
+            PixelPainter(context: context).streetFront(game: game, season: season, weather: weather, time: time, guestsWelcome: guestsWelcome)
         }
         .background(Color(hex: "C2CCA5"))
         .clipped()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("The front of \(game.cafeName)")
-        .accessibilityValue(StreetView.describe(game.exteriorOrDefault))
+        .accessibilityValue(StreetView.describe(game.exteriorOrDefault) + (guestsWelcome ? StreetView.describeGuests(game, weather: weather.kind) : ""))
         .accessibilityIdentifier("streetView")
+    }
+
+    static func describeGuests(_ game: GameState, weather: WeatherKind) -> String {
+        let tables = game.seatedPatioTables(weather: weather)
+        return tables == 0 ? "" : ", guests at \(tables) patio \(tables == 1 ? "table" : "tables")"
     }
 
     static func describe(_ outside: CafeExterior) -> String {
@@ -144,7 +151,7 @@ extension PixelPainter {
     }
 
     /// The street elevation. Windows show the café's own cats and the warm light of its lamps.
-    func streetFront(game: GameState, season: CafeSeason, weather: CafeWeather, time: TimeInterval) {
+    func streetFront(game: GameState, season: CafeSeason, weather: CafeWeather, time: TimeInterval, guestsWelcome: Bool = true) {
         let outside = game.exteriorOrDefault
         let paint = outside.facade.tones
         outdoors(in: CGRect(x: 0, y: 0, width: 480, height: 250), season: season, weather: weather, time: time, evening: 0)
@@ -184,17 +191,53 @@ extension PixelPainter {
         rect(200, 196, 80, 6, "C4AE84"); rect(200, 196, 80, 1, "E0CBA0")
         paving(outside.paving, x: 0, y: 202, width: 480, height: 48)
         rect(0, 202, 480, 2, "6F5A45")
+        let seated = guestsWelcome ? game.seatedPatioGuests(weather: weather.kind) : [:]
         for piece in outside.patio.sorted(by: { $0.column < $1.column }) {
             let spot = Double(piece.column)
             let px = piece.column < 3 ? 70 + spot * 52 : 306 + (spot - 3) * 52
             ellipse(px+1, 238, 18, 3, "564D43")
+            let guests = seated[piece.id]
+            if let guests { patioGuests(px, 228, index: guests, time: time) }
             furniture(piece.item, look: piece.look, px, 228)
+            if let guests { patioCups(px, 228, index: guests, time: time) }
+        }
+    }
+
+    /// A pair of guests sharing a patio table, one on each of its seats. Drawn before the table so
+    /// it tucks in their laps. Each blinks slowly on their own rhythm; at time zero (paused service
+    /// or Reduce Motion) they sit perfectly still.
+    func patioGuests(_ x: Double, _ y: Double, index: Int, time: TimeInterval) {
+        let pairs = [("C9B28F", "8F8579"), ("A3A0A1", "D9A877"), ("E0D2B7", "7E7068")]
+        let pair = pairs[index % pairs.count]
+        for (guest, (gx, coat)) in [(x - 35, pair.0), (x + 16, pair.1)].enumerated() {
+            let scale = 0.75, gy = y - 21
+            cat(gx, gy, color: coat, accessory: guest == 0 && index == 1 ? "Bow" : "None", scale: scale)
+            let blink = time > 0 && Int(time * 0.8 + Double(index * 2 + guest) * 1.7) % 7 == 0
+            if blink {
+                for eye in [7.0, 17.0] {
+                    rect(gx + eye * scale, gy + 11 * scale, 2 * scale, 3 * scale, coat)
+                    rect(gx + eye * scale, gy + 12.5 * scale, 2 * scale, 0.75, "3E3029")
+                }
+            }
+        }
+    }
+    /// Two cups on the table top, with steam that rises only while time moves.
+    func patioCups(_ x: Double, _ y: Double, index: Int, time: TimeInterval) {
+        for (i, cx) in [x - 10, x + 6].enumerated() {
+            rect(cx - 1, y - 7, 7, 1, "F3EAD8")
+            rect(cx, y - 11, 5, 4, i == 0 ? "EFE3CA" : "D9B9A0"); rect(cx, y - 11, 5, 1, "6E4A35"); rect(cx + 5, y - 10, 1, 2, i == 0 ? "EFE3CA" : "D9B9A0")
+            guard time > 0 else { rect(cx + 2, y - 14, 1, 2, "F6EEDF"); continue }
+            for puff in 0..<2 {
+                let rise = (time * 1.1 + Double(puff) / 2 + Double(index + i) * 0.35).truncatingRemainder(dividingBy: 1)
+                rect(floor(cx + 1 + Double((puff + Int(time * 2)) % 2) * 2), floor(y - 13 - rise * 7), 1, 2, "F6EEDF")
+            }
         }
     }
 
     /// The outside in the room scene: paving in front of the café, beds beside the door, an awning
     /// over the step and patio pieces in a row. Drawn only once the player has chosen an outside.
-    func sceneExterior(_ outside: CafeExterior, layout: CafeLayout, season: CafeSeason, foreground: Bool) {
+    func sceneExterior(_ outside: CafeExterior, layout: CafeLayout, season: CafeSeason, foreground: Bool,
+                       guests: [String: Int] = [:], time: TimeInterval = 0) {
         let front = CafeLayout.y(CafeLayout.doorRow) + 31
         if !foreground {
             let columns = layout.tiles.map(\.column)
@@ -211,7 +254,10 @@ extension PixelPainter {
         for piece in outside.patio.sorted(by: { $0.column < $1.column }) {
             let column = columns[min(max(0, piece.column), columns.count - 1)]
             guard !layout.contains(column, CafeLayout.doorRow + 1) else { continue }
-            furniture(piece.item, look: piece.look, CafeLayout.x(column) + 22, front + 26)
+            let x = CafeLayout.x(column) + 22, guest = guests[piece.id]
+            if let guest { patioGuests(x, front + 26, index: guest, time: time) }
+            furniture(piece.item, look: piece.look, x, front + 26)
+            if let guest { patioCups(x, front + 26, index: guest, time: time) }
         }
     }
 }

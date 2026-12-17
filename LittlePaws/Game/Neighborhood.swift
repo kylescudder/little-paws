@@ -314,7 +314,7 @@ struct Neighborhood: Codable, Sendable {
                 var state = locations[i].state
                 state.coins = coins
                 if locations[i].operating {
-                    locations[i].serveNeighbours(at: tick, state: &state)
+                    locations[i].serveNeighbours(at: tick, state: &state, weather: weather?.kind ?? .clear)
                     locations[i].celebrate(in: &state)
                     if tick == 100 { state.event = locations[i].neighbourEvent }
                 }
