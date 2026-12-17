@@ -8,8 +8,10 @@ jobs:
     name: E2E tests
     runs-on: xcode-27
     # Little Paws has no site; its end-to-end tests are the UI journeys
-    # through the real app, which take about half an hour on this image.
-    timeout-minutes: 60
+    # through the real app. On this image they take about an hour, plus
+    # the build, so the job allows two. Each test gets its own time limit
+    # below, so a stuck journey fails by itself instead of using up the job.
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -28,6 +30,8 @@ jobs:
           xcodebuild test -project LittlePaws.xcodeproj -scheme LittlePawsUITests \
             -configuration Debug -destination "platform=iOS Simulator,id=$simulator_id" \
             -resultBundlePath .artifacts/e2e-ci/LittlePawsUITests.xcresult \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 900 \
+            -maximum-test-execution-time-allowance 1200 \
             CODE_SIGNING_ALLOWED=NO 2>&1 | tee .artifacts/e2e-ci/run.log
       - name: Save test reports and evidence
         if: always()
