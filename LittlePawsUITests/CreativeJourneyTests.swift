@@ -202,7 +202,7 @@ import XCTest
         capture("garden-preset-with-patio")
 
         app.buttons["tabDecorate"].tap()
-        app.buttons["Furniture"].tap()
+        app.buttons["Items"].tap()
         app.buttons.matching(NSPredicate(format: "label == 'Lamps' OR label CONTAINS 'Category'")).firstMatch.tap()
         app.buttons["Chairs"].firstMatch.tap()
         app.buttons["Customise Armchair"].tap()

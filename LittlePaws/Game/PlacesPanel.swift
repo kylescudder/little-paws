@@ -2,8 +2,10 @@ import SwiftUI
 
 struct PlacesPanel: View {
     @Bindable var store: GameStore
+    var openVillage: () -> Void = {}
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
+            VillageLink(store: store, open: openVillage)
             Text("Our neighbourhood").font(.system(size: 21, weight: .bold, design: .serif))
             Text("\(store.neighborhood.locations.count) cafés · \(store.neighborhood.goodwill) goodwill · one shared purse").font(.system(size: 11, weight: .semibold, design: .rounded))
             Text("Visit any time. Managers keep their cafés running while you play; everything pauses when you leave.").font(.system(size: 11, design: .rounded))
@@ -44,7 +46,7 @@ struct PlacesPanel: View {
             if store.neighborhood.locations.count > 1 { transfers }
             Text("Neighbourhood milestones").font(.system(size: 18, weight: .bold, design: .serif))
             Text("A week of welcomes: 150 coins\nThree cafés: 250 coins\nA trusted manager in each: 300 coins").font(.system(size: 11, design: .rounded)).lineSpacing(5)
-            Text("Rewards arrive once, at closing. Afterwards, keep decorating and playing for as long as you like.").font(.system(size: 10, design: .rounded)).foregroundStyle(Color.moss)
+            Text("Rewards arrive once, at closing. Afterwards, keep decorating and playing for as long as you like. The achievement book on the map keeps collecting stamps.").font(.system(size: 10, design: .rounded)).foregroundStyle(Color.moss)
         }
     }
     private var transfers: some View {
@@ -84,8 +86,18 @@ struct ManagerPanel: View {
                 Toggle("Open while I visit elsewhere", isOn: policy.openAutomatically)
                 Toggle("Prefer artisan deliveries", isOn: policy.premiumSupplier)
                 Stepper("Daily supply budget: \(store.location.policy.dailyBudget)", value: policy.dailyBudget, in: 0...400, step: 20)
-                Stepper("Target per ingredient: \(store.location.policy.stockTarget)", value: policy.stockTarget, in: 5...25)
-                Text("The budget is a daily spending cap, shared by every checklist run. Incoming deliveries count towards targets; only ingredients on the menu are ordered.").font(.system(size: 10, design: .rounded))
+                if !store.location.policy.premiumSupplier {
+                    Toggle("Order for today’s forecast", isOn: Binding(
+                        get: { store.location.policy.ordersForToday },
+                        set: { policy.wrappedValue.useForecast = $0 }
+                    )).accessibilityIdentifier("managerForecast")
+                }
+                if store.location.policy.ordersForToday {
+                    Text("The co-op fills today’s gaps within the remaining daily budget. Tomorrow’s deliveries reserve space.").font(.system(size: 10, design: .rounded))
+                } else {
+                    Stepper("Target per ingredient: \(store.location.policy.stockTarget)", value: policy.stockTarget, in: 5...25)
+                    Text("The budget is a daily spending cap, shared by every checklist run. Incoming deliveries count towards targets; only ingredients on the menu are ordered.").font(.system(size: 10, design: .rounded))
+                }
                 Button("Run morning checklist") {
                     store.neighborhood.prepareManager(at: store.neighborhood.activeIndex)
                     store.save()

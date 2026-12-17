@@ -2,16 +2,17 @@ import SwiftUI
 import Combine
 
 enum GamePanel: String, CaseIterable, Identifiable {
-    case menu = "Menu", team = "Cats", pantry = "Pantry", decorate = "Decorate", journal = "Journal", places = "Places", manager = "Manager", settings = "Your café"
+    case menu = "Menu", team = "Cats", pantry = "Pantry", decorate = "Decorate", journal = "Journal", calendar = "Calendar", places = "Places", manager = "Manager", settings = "Your café"
     var id: String { rawValue }
     var icon: String {
-        switch self { case .menu: "cup.and.saucer"; case .team: "pawprint"; case .pantry: "shippingbox"; case .decorate: "lamp.table"; case .journal: "book.closed"; case .manager: "checklist"; case .places: "map"; case .settings: "house" }
+        switch self { case .menu: "cup.and.saucer"; case .team: "pawprint"; case .pantry: "shippingbox"; case .decorate: "lamp.table"; case .journal: "book.closed"; case .calendar: "calendar"; case .manager: "checklist"; case .places: "map"; case .settings: "house" }
     }
 }
 struct RootView: View {
     let store: GameStore
     @State private var showingMenu = true
     @State private var showSaveWarning = false
+    @State private var sound = SoundDirector()
 
     var body: some View {
         ZStack {
@@ -29,6 +30,8 @@ struct RootView: View {
                 }
             }
         }
+        .environment(sound)
+        .soundscape(store: store, sound: sound, inCafe: !showingMenu)
         .onAppear { showSaveWarning = store.saveWarning != nil }
         .alert("Saved café needs attention", isPresented: $showSaveWarning) {
             Button("Keep original save safe") { }
@@ -40,6 +43,8 @@ private struct CafeView: View {
     @Bindable var store: GameStore
     let returnToMenu: () -> Void
     @State private var panel: GamePanel?
+    @State private var scrapbook: Neighbour?
+    @State private var villageOpen = false
     @State private var camera = CafeCamera()
     @State private var photoMode = false
     @State private var photoControls = true
@@ -73,6 +78,7 @@ private struct CafeView: View {
                     case .menu: panel = .menu
                     case .team: panel = .team
                     case .pantry: panel = .pantry
+                    case .neighbour(let guest): scrapbook = guest
                     }
                 }
                 .ignoresSafeArea()
@@ -84,7 +90,10 @@ private struct CafeView: View {
                         outside: $photoOutside, showControls: $photoControls, exit: leavePhotoMode)
                 } else {
                     VStack(spacing: 8) {
-                        if store.game.phase != .review { header }
+                        if store.game.phase != .review {
+                            header
+                            CelebrationBanner(store: store) { panel = .calendar }.frame(maxWidth: .infinity, alignment: .leading)
+                        }
                         Spacer(minLength: 0)
                         if let tutorialTip {
                             FirstDayCard(tip: tutorialTip, skip: store.skipTutorial)
@@ -93,6 +102,7 @@ private struct CafeView: View {
                         }
                         if panel == nil && !isDecorating, let event = store.game.event {
                             Button {
+                                if let id = event.neighbourID { scrapbook = Neighbour(rawValue: id) }
                                 store.game.resolveEvent()
                                 store.save()
                             } label: {
@@ -131,8 +141,22 @@ private struct CafeView: View {
             .foregroundStyle(Color.ink)
             .font(.system(size: 13, design: .rounded))
             .overlay { if store.game.phase == .review && !photoMode { reportOverlay } }
+            .accessibilityHidden(scrapbook != nil || villageOpen)
+            .overlay {
+                if let scrapbook {
+                    FriendshipScrapbook(store: store, guest: scrapbook) { self.scrapbook = nil }
+                }
+            }
+            .overlay {
+                if villageOpen { VillageView(store: store) { villageOpen = false } }
+            }
         }
-        .onReceive(timer) { _ in if scenePhase == .active { store.refreshCalendar(); store.tick() } }
+        .onReceive(timer) { _ in
+            guard scenePhase == .active else { return }
+            store.refreshCalendar()
+            // Service waits while a scrapbook or the map covers the café.
+            if scrapbook == nil && !villageOpen { store.tick() }
+        }
         .onChange(of: scenePhase) { _, phase in if phase != .active { store.paused = true; store.save() } else { store.refreshCalendar() } }
         .onChange(of: store.selectedFurniture) { _, selected in if selected != nil { panel = nil } }
         .onChange(of: store.removing) { _, removing in if removing { panel = nil } }
@@ -187,7 +211,7 @@ private struct CafeView: View {
                 .padding(.horizontal, 11).frame(height: 44).floatingPaper(radius: 12)
                 .accessibilityIdentifier("coins")
             VStack(alignment: .leading, spacing: 3) {
-                Text("Day \(store.game.day) · \(store.game.phase == .preparation ? "A fresh start" : store.game.clock)")
+                Text("Day \(store.game.day) · \(store.game.phase == .preparation ? (store.game.lowStock ? "Check Pantry" : "A fresh start") : store.game.clock)")
                     .font(.system(size: 11, weight: .bold, design: .rounded))
                 Label("\(store.season.rawValue) · \(store.weather.kind.label) · Level \(store.game.level)", systemImage:store.weather.kind.symbol)
                     .accessibilityIdentifier("weatherStatus")
@@ -295,9 +319,10 @@ private struct CafeView: View {
                         case .team: StaffPanel(store:store)
                         case .pantry: PantryPanel(store:store)
                         case .decorate: DecorPanel(store:store) { proxy.scrollTo("panelTop", anchor: .top) }
-                        case .journal: JournalPanel(store:store)
+                        case .journal: JournalPanel(store:store) { scrapbook = $0 }
+                        case .calendar: CalendarPanel(store:store)
                         case .manager: ManagerPanel(store:store)
-                        case .places: PlacesPanel(store:store)
+                        case .places: PlacesPanel(store:store) { villageOpen = true }
                         case .settings: CafeSettingsPanel(store:store)
                         }
                     }.padding(12)
@@ -308,10 +333,12 @@ private struct CafeView: View {
     private var reportOverlay: some View {
         ZStack {
             Color.ink.opacity(0.45).ignoresSafeArea()
-            ScrollView {
-                VStack(spacing: store.neighborhood.firstDayGuide == nil ? 12 : 7) {
-                    Image(systemName:"moon.stars").font(.system(size:24)).foregroundStyle(Color.moss)
-                    Text("A lovely little day").font(.system(size:27,weight:.bold,design:.serif))
+            EveningBook(game: store.game) {
+                VStack(spacing: 6) {
+                    HStack {
+                        Image(systemName:"moon.stars").foregroundStyle(Color.moss)
+                        Text("A lovely little day").font(.system(size:24,weight:.bold,design:.serif))
+                    }
                     Text("Day \(store.game.day) · \(store.game.report.served) happy visits").font(.system(size:12,design:.rounded))
                     HStack(spacing:28) {
                         reportMetric("Earned",store.game.report.revenue)
@@ -319,14 +346,19 @@ private struct CafeView: View {
                         reportMetric("Upkeep",store.game.report.upkeep)
                         reportMetric("Supplies",store.game.report.supplies)
                     }
-                    if store.game.report.investments > 0 { Text("Furniture & training: \(store.game.report.investments) coins").font(.system(size:11,design:.rounded)) }
+                    if store.game.report.investments > 0 { Text("Investments: \(store.game.report.investments) coins").font(.system(size:11,design:.rounded)) }
+                    if store.game.report.publicity > 0 { Text("Local notice · \(store.game.report.publicity) coins") }
+                    if let reward = store.game.report.reward { Text("Neighbourhood gifts · +\(reward) coins") }
+                    if let note = RecipeReportNote(report: store.game.report).text { Text(note).font(.system(size:11,design:.rounded)).foregroundStyle(Color.moss) }
                     Text("Day balance: \(store.game.report.profit >= 0 ? "+" : "")\(store.game.report.profit) coins")
                         .font(.system(size:13,weight:.bold,design:.rounded))
                     if !store.game.readingNooks.isEmpty {
                         let readers = store.game.readingNooks.count
                         Text(readers == 1 ? "A reader stayed all afternoon in your lamplit nook." : "\(readers) readers stayed all afternoon in your lamplit nooks.").font(.system(size:11,design:.rounded))
                     }
-                    if store.game.report.missed > 0 { Text("\(store.game.report.missed) orders couldn't be served. Check stock and prices tomorrow.").font(.system(size:11,design:.rounded)).multilineTextAlignment(.center) }
+                    CelebrationReviewNote(location: store.location)
+                    VillageReviewNote(world: store.neighborhood)
+                    if store.game.report.missed > 0 { Text("\(store.game.report.missed) missed orders · See Reviews for tips.").font(.system(size:11,design:.rounded)).multilineTextAlignment(.center) }
                     if store.creative.album.contains(where: { $0.kind == .day && $0.day == store.game.day }) {
                         Label("A picture of today is in your album.", systemImage: "photo").font(.system(size:11,design:.rounded))
                             .accessibilityIdentifier("dayMemoryNote")
@@ -346,18 +378,19 @@ private struct CafeView: View {
                         }
                     }
                     if store.neighborhood.firstDayGuide != nil {
-                        Text("Your balance is what you earned minus the day’s costs. Tomorrow, check the Pantry before you open.")
+                        Text("Your balance is sales minus costs. Tomorrow, try Pantry → Forecast to restock before opening.")
                             .font(.system(size: 12, design: .rounded)).foregroundStyle(Color.moss)
                             .multilineTextAlignment(.center).accessibilityIdentifier("firstDayReview")
                     } else {
                         Text("Everyone has been paid. Time to put our paws up.").font(.system(size:12,design:.rounded)).foregroundStyle(Color.moss)
                     }
-                    HStack {
-                        Button("Main menu", action: returnToMenu).buttonStyle(CozyButtonStyle())
-                        Button("A brand-new day") { store.nextDay() }.buttonStyle(CozyButtonStyle(accent:true)).accessibilityIdentifier("nextDay")
-                    }
-                }.padding(22).frame(maxWidth:.infinity).background(Color.paper).overlay(Rectangle().strokeBorder(Color(hex:"B9A17B"),lineWidth:3))
-            }.frame(maxWidth:480,maxHeight:310).padding(16)
+                }
+            } actions: {
+                HStack {
+                    Button("Main menu", action: returnToMenu).buttonStyle(CozyButtonStyle())
+                    Button("A brand-new day") { store.nextDay() }.buttonStyle(CozyButtonStyle(accent:true)).accessibilityIdentifier("nextDay")
+                }
+            }
         }
     }
     private func reportMetric(_ title:String,_ value:Int) -> some View {

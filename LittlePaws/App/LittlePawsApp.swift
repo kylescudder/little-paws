@@ -13,6 +13,9 @@ import SwiftUI
                 store.game.reputation = 80
                 store.save()
             }
+            if ProcessInfo.processInfo.arguments.contains("-recipe-book-fixture") {
+                RecipeBookFixture.apply(to: store)
+            }
             if ProcessInfo.processInfo.arguments.contains("-staff-unlock-fixture") {
                 store.game.reputation = 12
                 store.save()
@@ -31,6 +34,9 @@ import SwiftUI
                 store.neighborhood.locations[0].operating = true
                 store.paused = true
             }
+            if ProcessInfo.processInfo.arguments.contains("-activity-afternoon") { store.activityAfternoon() }
+            store.prepareNeighbourJourney(arguments: ProcessInfo.processInfo.arguments)
+            store.prepareVillageJourney(arguments: ProcessInfo.processInfo.arguments)
             if ProcessInfo.processInfo.arguments.contains("-reading-nook-fixture") {
                 // Two comfy chairs beside the starting lamp, one far from any light.
                 store.game.furniture += [
@@ -38,6 +44,14 @@ import SwiftUI
                     .init(furnitureID: "wicker-chair", column: 9, row: 3, look: .init(style: "bucket", palette: "natural")),
                     .init(furnitureID: "mushroom-chair", column: 0, row: 3, look: .init(style: "spotted", palette: "toadstool"))
                 ]
+                store.save()
+            }
+            if ProcessInfo.processInfo.arguments.contains("-takeaway-bakery-fixture") {
+                // Every seat stored and only buns on the menu, so pastries go out in paper bags.
+                for piece in store.game.furniture where [.tables, .chairs].contains(piece.item.category) {
+                    store.game.storeFurniture(piece.id)
+                }
+                for index in store.game.menu.indices { store.game.menu[index].enabled = store.game.menu[index].id == "bun" }
                 store.save()
             }
             for name in DecorShowcase.rooms.keys where ProcessInfo.processInfo.arguments.contains("-decor-room-\(name)") {
@@ -58,6 +72,7 @@ import SwiftUI
                 store.paused = false
             }
             store.reduceMotionForTesting = ProcessInfo.processInfo.arguments.contains("-reduce-motion-fixture")
+            if ProcessInfo.processInfo.arguments.contains("-slow-service-clock") { store.secondsPerServiceTick = 4 }
             if ProcessInfo.processInfo.arguments.contains("-weather-review") { store.game.phase = .review }
             _store = State(initialValue: store)
         } else { _store = State(initialValue: GameStore()) }

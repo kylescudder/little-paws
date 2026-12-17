@@ -54,13 +54,24 @@ struct DayReport: Codable, Sendable {
     var waste = 0
     var investments = 0
     var grant = 0
-    var profit: Int { revenue - wages - upkeep - supplies - investments }
+    /// Mastery tips, already included in revenue. Missing in older saves.
+    var tips: Int?
+    /// Paired drinks and bites added to a guest's order, already included in revenue.
+    var pairings: Int?
+    /// Receipts for optional furniture visits, already included in served and revenue.
+    var requestServed: String?
+    var pastrySold: String?
+    var service: ServiceLedger?
+    var notice: Rush?
+    var reward: Int?
+    var profit: Int { revenue - wages - upkeep - supplies - investments - publicity }
 }
 struct GameEvent: Codable, Sendable {
     var title: String
     var body: String
     var action: String
     var resolution: String? = nil
+    var neighbourID: String?
 }
 struct GameState: Codable, Sendable {
     static let dayLength = 300
@@ -76,7 +87,11 @@ struct GameState: Codable, Sendable {
     var wallpaper = "pinstripe.buttermilk"
     var staff = Array(CatStaff.candidates.prefix(2))
     var menu = Recipe.all.filter { $0.unlock == 1 }.map { MenuItem(id: $0.id, name: $0.name, price: $0.price) }
-    var stock = Ingredient.all.map { StockBatch(ingredient: $0.id, quantity: 14, expires: $0.shelfLife + 1, quality: 1) }
+    var market: String?
+    var stock = Ingredient.staples.map { ingredient in
+        let portions = ["beans": 14, "milk": 26, "flour": 26, "tea": 21, "berries": 2, "cocoa": 1]
+        return StockBatch(ingredient: ingredient.id, quantity: portions[ingredient.id] ?? 0, expires: ingredient.shelfLife + 1, quality: 1)
+    }.filter { $0.quantity > 0 }
     var deliveries: [Delivery] = []
     var furniture: [PlacedFurniture] = [
         .init(furnitureID: "wood-table", column: 2, row: 2, look: .init(style: "bistro", palette: "honey")),
@@ -107,12 +122,16 @@ struct GameState: Codable, Sendable {
     var wall: SurfaceFinish { WallStyle.resolve(wallpaper) }
     var owned: [String: Int] = [:]
     var report = DayReport(day: 1)
+    var serviceBatches: [ServiceBatch]?
+    /// Recipe practice, signature and daily special. Missing in saves from before the recipe book.
+    var recipeBook: RecipeBook?
     var history: [DayReport] = []
     var journal = ["A little café. A fresh beginning. Ollie and Freddie are ready to help."]
     var event: GameEvent?
     var level: Int { min(5, 1 + reputation / 12) }
     var seats: Int { max(2, furniture.reduce(0) { $0 + Furniture.find($1.furnitureID).seats }) }
-    var capacity: Int { 140 }
+    var equipment: Set<Appliance>?
+    var capacity: Int { equipment?.contains(.fridge) == true ? 200 : 140 }
     var stored: Int { stock.reduce(0) { $0 + $1.quantity } }
     var pending: Int { deliveries.reduce(0) { $0 + $1.quantity } }
     var payroll: Int { staff.reduce(0) { $0 + $1.wage } }
@@ -142,25 +161,34 @@ struct GameState: Codable, Sendable {
         guard phase == .preparation else { return "The café is already open." }
         guard staff.contains(where: { !$0.resting }) else { return "Give at least one cat a working shift first." }
         guard menu.contains(where: { item in item.enabled && Recipe.all.contains { $0.id == item.id && available($0) > 0 } }) else { return "Stock ingredients for at least one menu item before opening." }
+        report.service = ServiceLedger()
         phase = .service
         tick = 0
         note("Day \(day): the door is open. Come in, get comfy.")
         return nil
     }
-    mutating func advance(_ seconds: Int = 1) {
-        guard phase == .service else { return }
+    @discardableResult
+    mutating func advance(_ seconds: Int = 1, usual: String? = nil) -> MenuItem? {
+        guard phase == .service else { return nil }
+        var firstSale: MenuItem?
+        let readers = readingNooks.indices
         for _ in 0..<max(0, seconds) {
             guard phase == .service else { break }
             tick += 1
             if tick % 60 == 0 {
+                let teamCare = staff.contains { !$0.resting && $0.rank(.care) == 2 }
                 for index in staff.indices where !staff[index].resting {
-                    staff[index].energy = max(20, staff[index].energy - 7)
+                    let drain = teamCare || staff[index].rank(.care) > 0 ? 5 : 7
+                    staff[index].energy = max(20, staff[index].energy - drain)
                     if staff[index].role == staff[index].favorite { staff[index].morale = min(100, staff[index].morale + 1) }
                 }
             }
-            if tick % 8 == 0 { serve() }
-            for index in readingNooks.indices where tick == Self.readerArrival(index) || tick == Self.readerArrival(index) + Self.readerRefillDelay {
+            if tick % 8 == 0 { firstSale = serve(usual: usual) }
+            for index in readers where tick == Self.readerArrival(index) || tick == Self.readerArrival(index) + Self.readerRefillDelay {
                 serveReader(index)
+            }
+            if tick == FurnitureActivity.Kind.request.arrival || tick == FurnitureActivity.Kind.pastry.arrival {
+                serveFurnitureVisit()
             }
             if tick == 100 {
                 event = .init(title: "A little kindness", body: "A friend spots a neighbour sheltering from the rain. There is room for one more cup.", action: "Offer a warm welcome")
@@ -168,54 +196,51 @@ struct GameState: Codable, Sendable {
             if tick == 130 { resolveEvent() }
             if tick >= Self.dayLength { close() }
         }
+        return firstSale
     }
-    private mutating func serve() {
-        let enabled = menu.filter(\.enabled)
-        guard !enabled.isEmpty else { report.missed += 1; return }
-        let item = enabled[(tick / 8 + day) % enabled.count]
-        guard let recipe = Recipe.all.first(where: { $0.id == item.id }) else { return }
-        let working = staff.filter { !$0.resting }
-        let skill = working.reduce(0) { $0 + $1.skill }
-        let tired = working.filter { $0.energy < 50 }.count
-        let throughput = min(seats / 2, max(1, working.count + skill / 4 - tired))
-        for order in 0..<max(1, throughput) {
-            guard available(recipe) > 0, !working.isEmpty else { report.missed += 1; continue }
-            // Price affects demand; fair base prices serve every arriving customer.
-            if item.price > recipe.price + 4 && (tick / 8 + order) % 2 == 0 { report.missed += 1; continue }
-            sell(item, recipe: recipe)
-        }
-        stock.removeAll { $0.quantity <= 0 }
-    }
-    private mutating func sell(_ item: MenuItem, recipe: Recipe) {
+    mutating func sell(_ item: MenuItem, recipe: Recipe, addOn: Bool = false) {
         var premium = false
+        var cost = 0
         for (ingredient, count) in recipe.ingredients {
             var remaining = count
+            let local = Ingredient.all.first { $0.id == ingredient }?.cost ?? 0
             let indexes = stock.indices.filter { stock[$0].ingredient == ingredient }.sorted { stock[$0].expires < stock[$1].expires }
             for index in indexes where remaining > 0 && stock[index].expires > day {
                 let used = min(remaining, stock[index].quantity)
                 if used > 0 && stock[index].quality > 1 { premium = true }
+                cost += used * (local + (stock[index].quality > 1 ? 1 : 0))
                 stock[index].quantity -= used
                 remaining -= used
             }
         }
-        coins += item.price
-        report.revenue += item.price
-        report.served += 1
-        reputation += premium ? 2 : 1
+        let signature = signatureDish == recipe.id
+        let tip = practise(recipe.id)
+        coins += item.price + tip
+        report.revenue += item.price + tip
+        if tip > 0 { report.tips = (report.tips ?? 0) + tip }
+        if addOn { report.pairings = (report.pairings ?? 0) + 1 } else { report.served += 1 }
+        reputation += (premium ? 2 : 1) + (signature ? 1 : 0)
+        report.service?.sold(item, cost: cost, tip: tip, addOn: addOn, at: tick)
+        if staff.contains(where: { !$0.resting && $0.rank(recipe.craft) > 0 }) { reputation += 1 }
     }
     /// Readers settle in with a warm drink and order one refill. With nothing warm in stock or
     /// fairly priced, they simply keep reading; a quiet nook is never a missed order.
     private mutating func serveReader(_ index: Int) {
-        let preferences = ["cocoa", "latte", "tea"]
-        for offset in preferences.indices {
-            let id = preferences[(index + offset) % preferences.count]
+        _ = serveOptionalOrder(readerPreferences(index), crowd: .readers)
+    }
+
+    mutating func serveOptionalOrder(_ preferences: [String], crowd: Crowd = .visits) -> MenuItem? {
+        guard staff.contains(where: { !$0.resting }) else { return nil }
+        for id in preferences {
             guard let item = menu.first(where: { $0.id == id && $0.enabled }),
                   let recipe = Recipe.all.first(where: { $0.id == id }),
-                  available(recipe) > 0, item.price <= recipe.price + 4 else { continue }
+                  available(recipe) > 0, item.price <= recipe.fairLimit else { continue }
+            report.service?.crowds[crowd.rawValue, default: 0] += 1
             sell(item, recipe: recipe)
             stock.removeAll { $0.quantity <= 0 }
-            return
+            return item
         }
+        return nil
     }
     mutating func resolveEvent() {
         guard event != nil else { return }
@@ -227,7 +252,13 @@ struct GameState: Codable, Sendable {
     mutating func close() {
         guard phase == .service else { return }
         resolveEvent()
+        serviceBatches = nil
         phase = .review
+        if report.service == nil, report.notice != nil {
+            // A closed branch gets its notice fee back.
+            coins += report.publicity
+            report.notice = nil
+        }
         report.wages = payroll
         report.upkeep = 16
         coins -= report.wages + report.upkeep
@@ -244,7 +275,7 @@ struct GameState: Codable, Sendable {
         if readers > 0 { note(readers == 1 ? "A reader lost the afternoon to a good book by lamplight." : "\(readers) readers lost the afternoon to good books by lamplight.") }
         note("Day \(day): \(report.served) happy visits, \(report.revenue) coins earned. Every cat has been paid.")
     }
-    mutating func nextDay() {
+    mutating func nextDay(season: CafeSeason? = nil) {
         guard phase == .review else { return }
         day += 1
         var waste = 0
@@ -258,15 +289,13 @@ struct GameState: Codable, Sendable {
         if waste > 0 { note("\(waste) portions composted. Order smaller batches of fresh ingredients.") }
         for delivery in deliveries where delivery.arrival <= day {
             if let ingredient = Ingredient.all.first(where: { $0.id == delivery.ingredient }) {
-                stock.append(.init(ingredient: ingredient.id, quantity: delivery.quantity, expires: day + ingredient.shelfLife, quality: delivery.quality))
+                stock.append(.init(ingredient: ingredient.id, quantity: delivery.quantity, expires: day + shelfLife(ingredient), quality: delivery.quality))
             }
         }
         deliveries.removeAll { $0.arrival <= day }
         for index in staff.indices { staff[index].energy = min(100, staff[index].energy + 25) }
-        for recipe in Recipe.all where recipe.unlock <= level && !menu.contains(where: { $0.id == recipe.id }) {
-            menu.append(.init(id: recipe.id, name: recipe.name, price: recipe.price))
-            note("New recipe: \(recipe.name). A new reason to gather.")
-        }
+        discoverRecipes()
+        chooseSpecial(season: season)
         tick = 0
         phase = .preparation
         report = DayReport(day: day)
@@ -280,7 +309,7 @@ struct GameState: Codable, Sendable {
         coins -= cost
         report.supplies += cost
         if artisan { deliveries.append(.init(ingredient: ingredientID, quantity: quantity, arrival: day + 1, quality: 2)) }
-        else { stock.append(.init(ingredient: ingredientID, quantity: quantity, expires: day + ingredient.shelfLife, quality: 1)) }
+        else { stock.append(.init(ingredient: ingredientID, quantity: quantity, expires: day + shelfLife(ingredient), quality: 1)) }
         note("Ordered \(quantity) \(ingredient.name.lowercased()) from \(artisan ? "Moss & Meadow, arriving tomorrow" : "Acorn Co-op, delivered today").")
         return nil
     }
@@ -315,13 +344,17 @@ struct GameState: Codable, Sendable {
     }
     mutating func place(_ id: String, look: FurnitureLook? = nil, column: Int, row: Int) -> String? {
         guard phase == .preparation else { return "Decorate before opening." }
-        guard contains(column: column, row: row) else { return "Choose a spot inside the café." }
+        if id == "garden-table" {
+            guard CafeLayout.garden.contains(.init(column: column, row: row)) else { return "Choose a parasol spot beside the front steps." }
+        } else if !contains(column: column, row: row) { return "Choose a spot inside the café." }
         guard owned[id, default: 0] > 0 else { return "Choose a piece from your collection first." }
         guard !furniture.contains(where: { $0.column == column && $0.row == row }) else { return "That spot is occupied. Store the existing piece first." }
         // Leave a clear corridor along the front of the café and behind the counter.
         guard !isWalkway(row) else { return "Keep this walkway clear for your cats." }
         let item = Furniture.find(id)
-        if item.category == .art || item.category == .boards {
+        if id == "window-counter" {
+            guard CafeLayout(self).hasWindow(column, row) else { return "Choose a marked window away from the kitchen." }
+        } else if item.category == .art || item.category == .boards {
             guard isWallTile(column: column, row: row) else { return "Wall pieces belong on the back wall." }
         } else {
             guard !isWallTile(column: column, row: row) else { return "Choose a spot on the café floor." }
@@ -351,6 +384,13 @@ struct GameState: Codable, Sendable {
                 owned[piece.furnitureID, default: 0] += 1
                 furniture.remove(at: index)
             } else { furniture[index].row = row }
+        }
+        if furniture.contains(where: { $0.furnitureID == "window-counter" }) {
+            let layout = CafeLayout(self)
+            for piece in furniture where piece.furnitureID == "window-counter" && !layout.hasWindow(piece.column, piece.row) {
+                storeFurniture(piece.id)
+                note("The builders put a window counter in storage when its window moved.")
+            }
         }
         note("The builders knocked through for a new corner \(CafeRoom.describe(plot)). \(cafeName) has more floor to fill.")
         return nil

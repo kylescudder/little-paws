@@ -31,7 +31,7 @@ extension PixelPainter {
         case "round-rug": roundRug(style, palette, x, y)
         case "menu-board": menuBoard(style, palette.main, x, y)
         case "noticeboard": noticeboard(style, palette.main, x, y)
-        default: rect(x-10, y-10, 20, 20, palette.main)
+        default: activityPiece(item.id, style: style, color: palette.main, x: x, y: y)
         }
     }
     /// Blends two colours; used for woven checks and soft gradients.

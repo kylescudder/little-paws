@@ -122,7 +122,7 @@ extension GameStore {
         let mood = switch weather.kind { case .clear: "clear"; case .cloudy: "cloudy"; case .rain: "rainy"; case .snow: "snowy"; case .windy: "breezy" }
         let caption = "Day \(game.day) at \(game.cafeName): \(visits) happy \(visits == 1 ? "visit" : "visits") on a \(mood) \(season.rawValue.lowercased()) day."
         let size = CGSize(width: 800, height: 450)
-        let view = CafePhoto(store: self, camera: CafeCamera(zoom: CafePhoto.wholeCafeZoom(game: game, size: size)), outside: false, caption: caption)
+        let view = CafePhoto(store: self, camera: CafePhoto.wholeCafe(store: self, size: size), outside: false, caption: caption)
         addMemory(view: view, size: size, memory: CafeMemory(kind: .day, day: game.day, cafeName: game.cafeName, caption: caption, taken: Date()))
     }
     @discardableResult private func addMemory(view: CafePhoto, size: CGSize, memory: CafeMemory) -> Bool {

@@ -3,7 +3,7 @@ import SwiftUI
 /// The decorating catalogue: furniture with styles and colours, then floors and walls.
 struct DecorPanel: View {
     enum Section: String, CaseIterable, Identifiable {
-        case furniture = "Furniture", floor = "Floor", walls = "Walls", room = "Room", outside = "Outside", layouts = "Layouts"
+        case furniture = "Items", floor = "Floor", walls = "Walls", room = "Room", ideas = "Ideas", outside = "Outside", layouts = "Layouts"
         var id: String { rawValue }
     }
     @Bindable var store: GameStore
@@ -30,6 +30,12 @@ struct DecorPanel: View {
             case .floor: surfaces(.floor)
             case .walls: surfaces(.wall)
             case .room: room
+            case .ideas:
+                ActivityGuide(store: store) { item in
+                    category = item.category
+                    piece = item.id
+                    section = .furniture
+                }
             case .outside: OutsidePanel(store: store)
             case .layouts: LayoutsPanel(store: store)
             }
@@ -39,11 +45,11 @@ struct DecorPanel: View {
         .onDisappear { store.save() }
     }
 
-    /// Six sections in two rows, so every label stays readable in the narrow landscape panel.
+    /// Seven sections in two rows, so every label stays readable in the narrow landscape panel.
     /// Undo and redo sit beside them for every kind of decorating.
     private var sectionPicker: some View {
         HStack(alignment: .center, spacing: 6) {
-            WrapGrid(Section.allCases, columns: 3, spacing: 3) { option in
+            WrapGrid(Section.allCases, columns: 4, spacing: 3) { option in
                 Button { section = option } label: {
                     Text(option.rawValue).font(.system(size: 11, weight: .semibold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.75)
                         .frame(maxWidth: .infinity, minHeight: 28)
@@ -136,6 +142,17 @@ struct DecorPanel: View {
                 .font(.system(size: 11, weight: .semibold, design: .rounded)).foregroundStyle(Color.moss)
                 .accessibilityIdentifier("chosenLook")
             tags(item)
+            if let hint = item.activityHint {
+                Text(hint).font(.system(size: 11, design: .rounded))
+            }
+            if ["garden-table", "window-counter"].contains(item.id),
+               CafeLayout(store.game).suggestedTiles(for: item.id, game: store.game).isEmpty {
+                Text("No free spots right now. A new piece will stay in storage until you make space.")
+                    .font(.system(size: 11, weight: .bold, design: .rounded))
+            }
+            if item.id == "noticeboard", let request = store.game.boardRequest {
+                Text("Today’s request · \(request.name)").font(.system(size: 11, weight: .bold, design: .rounded))
+            }
             LookPicker(item: item, look: look, layout: .grid) { store.choose($0, for: item.id) }
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {

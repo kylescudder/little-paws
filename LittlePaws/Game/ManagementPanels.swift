@@ -1,46 +1,25 @@
 import SwiftUI
 
-struct MenuPanel: View {
-    @Bindable var store: GameStore
-    var body: some View {
-        VStack(alignment:.leading,spacing:14) {
-            Text("Little treats, made with care. Prices and recipes can be changed before opening.").font(.system(size:11,design:.rounded))
-            ForEach(store.game.menu.indices,id:\.self) { index in
-                let item = store.game.menu[index]
-                let recipe = Recipe.all.first { $0.id == item.id }!
-                VStack(alignment:.leading,spacing:7) {
-                    HStack {
-                        Toggle(isOn:$store.game.menu[index].enabled) {
-                            Text(item.name).font(.system(size:14,weight:.bold,design:.serif))
-                        }.tint(Color.moss).disabled(store.game.phase != .preparation)
-                    }
-                    Text(ingredientDescription(recipe)).font(.system(size:10,design:.rounded)).foregroundStyle(Color.moss)
-                    TextField("Recipe name",text:$store.game.menu[index].name).textFieldStyle(.roundedBorder).font(.system(size:12,design:.rounded)).disabled(store.game.phase != .preparation)
-                    HStack {
-                        Text("\(store.game.available(recipe)) portions ready").font(.system(size:11,design:.rounded))
-                        Spacer()
-                        Button { store.game.menu[index].price = max(1,item.price-1); store.save() } label:{Image(systemName:"minus")}.buttonStyle(CozyButtonStyle()).accessibilityLabel("Lower \(recipe.name) price")
-                        Text("\(item.price)").font(.system(size:14,weight:.bold,design:.rounded)).frame(minWidth:22)
-                        Button { store.game.menu[index].price = min(50,item.price+1); store.save() } label:{Image(systemName:"plus")}.buttonStyle(CozyButtonStyle()).accessibilityLabel("Raise \(recipe.name) price")
-                    }.disabled(store.game.phase != .preparation)
-                }
-                Divider()
-            }
-            ForEach(Recipe.all.filter { $0.unlock > store.game.level }) { recipe in
-                Label("\(recipe.name) · Level \(recipe.unlock)",systemImage:"lock").font(.system(size:11,design:.rounded)).foregroundStyle(Color.ink.opacity(0.55))
-            }
-            Text("New recipes join your menu the next morning. Higher prices may mean fewer orders.").font(.system(size:10,design:.rounded))
-        }.onDisappear { store.save() }
-    }
-    private func ingredientDescription(_ recipe:Recipe) -> String {
-        recipe.ingredients.sorted(by:{$0.key<$1.key}).map { entry in "\(entry.value) \(Ingredient.all.first(where:{$0.id == entry.key})?.name.lowercased() ?? entry.key)" }.joined(separator:" · ")
-    }
-}
 struct StaffPanel: View {
     @Bindable var store: GameStore
+    @State private var spendingTime = false
     var body: some View {
         VStack(alignment:.leading,spacing:12) {
-            Text("The welcome book").font(.system(size:18,weight:.bold,design:.serif))
+            HStack {
+                Text("The welcome book").font(.system(size:18,weight:.bold,design:.serif))
+                    .lineLimit(1).minimumScaleFactor(0.8)
+                Spacer(minLength: 0)
+                if store.game.phase == .preparation, !store.game.staff.isEmpty {
+                    Button { spendingTime = true } label: {
+                        Label("Time together", systemImage: "heart.fill")
+                            .font(.system(size: 12, weight: .bold, design: .rounded))
+                            .foregroundStyle(Color.paper).padding(7).background(Color.moss, in: Capsule())
+                            .frame(height: 42).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).accessibilityIdentifier("cat-time")
+                    .fullScreenCover(isPresented: $spendingTime) { CatTimeView(store: store) }
+                }
+            }.frame(height: 22)
             LazyVGrid(columns:Array(repeating:GridItem(.flexible(),spacing:6),count:4),spacing:8) {
                 ForEach(Array(CatStaff.candidates.enumerated()),id:\.element.id) { index, cat in
                     let welcomed = store.neighborhood.welcomedCatIDs.contains(cat.id)
@@ -91,6 +70,7 @@ struct StaffPanel: View {
                         Button("Train · 45") { store.perform { $0.train(cat.id) } }.buttonStyle(CozyButtonStyle()).disabled(cat.skill>=5)
                     }
                     Text("Skill \(cat.skill)/5 · Training improves service and fair pay.").font(.system(size:10,design:.rounded))
+                    CraftLessons(store: store, cat: cat)
                 }.disabled(store.game.phase != .preparation)
                 Divider()
             }
@@ -127,6 +107,29 @@ struct StaffPanel: View {
 }
 struct PantryPanel: View {
     @Bindable var store: GameStore
+    @State private var section: Int
+    init(store: GameStore) {
+        self.store = store
+        _section = State(initialValue: store.game.lowStock ? 1 : 0)
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Picker("Pantry", selection: $section) {
+                Text("Stock").tag(0)
+                Text(store.game.phase == .preparation ? "Forecast" : "Service").tag(1)
+                Text("Kitchen").tag(2)
+            }.pickerStyle(.segmented)
+            switch section {
+            case 1: PlanningPanel(store: store)
+            case 2: KitchenPanel(store: store)
+            default: SupplyShelves(store: store)
+            }
+        }
+    }
+}
+
+private struct SupplyShelves: View {
+    let store: GameStore
     @State private var artisan = false
     var body: some View {
         VStack(alignment:.leading,spacing:12) {
@@ -134,7 +137,7 @@ struct PantryPanel: View {
             ProgressView(value:Double(store.game.stored+store.game.pending),total:Double(store.game.capacity)).tint(Color.moss)
             Picker("Supplier",selection:$artisan) { Text("Acorn Co-op").tag(false); Text("Moss & Meadow").tag(true) }.pickerStyle(.segmented)
             Text(artisan ? "Small-batch pantry · arrives tomorrow · +1 coin per portion · premium ingredients earn extra goodwill." : "Your friendly local co-op · delivers before opening today · everyday prices.").font(.system(size:10,design:.rounded)).foregroundStyle(Color.moss)
-            ForEach(Ingredient.all) { ingredient in
+            ForEach(store.game.pantryIngredients) { ingredient in
                 VStack(alignment:.leading,spacing:5) {
                     HStack {
                         Text(ingredient.name).font(.system(size:15,weight:.bold,design:.serif))
@@ -162,13 +165,11 @@ struct PantryPanel: View {
 }
 struct JournalPanel: View {
     @Bindable var store: GameStore
+    let openScrapbook: (Neighbour) -> Void
     var body: some View {
         VStack(alignment:.leading,spacing:12) {
-            VStack(alignment: .leading, spacing: 5) {
-                Text("\(store.location.regularName), our regular").font(.system(size:18,weight:.bold,design:.serif))
-                Text("\(store.location.friendship) · \(store.location.regularVisits) lovely visits").font(.system(size:11,design:.rounded)).foregroundStyle(Color.moss)
-                Text(store.location.regularGiftGiven ? "A little drawing, a favourite seat, a place to belong." : "Keep welcoming your neighbours. Friendships grow a little every day.").font(.system(size:11,design:.rounded))
-            }
+            ScrapbookLink(store: store, open: openScrapbook)
+            if !store.game.history.isEmpty { GuestBook(game: store.game) }
             Text("A growing neighbourhood").font(.system(size:18,weight:.bold,design:.serif))
             Text("Level \(store.game.level) · \(store.game.reputation) goodwill").font(.system(size:12,weight:.bold,design:.rounded))
             ProgressView(value:Double(store.game.reputation%12),total:12).tint(Color.moss)
@@ -176,7 +177,11 @@ struct JournalPanel: View {
             if let event = store.game.event {
                 Text(event.title).font(.system(size:17,weight:.bold,design:.serif))
                 Text(event.body).font(.system(size:11,design:.rounded))
-                Button(event.action) { store.game.resolveEvent(); store.save() }.buttonStyle(CozyButtonStyle(accent:true))
+                Button(event.action) {
+                    if let id = event.neighbourID, let guest = Neighbour(rawValue: id) { openScrapbook(guest) }
+                    store.game.resolveEvent()
+                    store.save()
+                }.buttonStyle(CozyButtonStyle(accent:true))
             }
             ForEach(Array(store.game.journal.enumerated()),id:\.offset) { entry in
                 Text(entry.element).font(.system(size:12,design:.rounded)).lineSpacing(3)
@@ -207,6 +212,8 @@ struct CafeSettingsPanel: View {
                     }.buttonStyle(.plain).accessibilityLabel("Sign colour \(color)")
                 }
             }
+            Divider()
+            SoundSettingsSection()
             Divider()
             Text("Your café waits for you").font(.system(size:17,weight:.bold,design:.serif))
             Text("Everything saves automatically on this device. Time stops when you leave. No accounts, adverts, or paid currency.").font(.system(size:12,design:.rounded)).lineSpacing(3)

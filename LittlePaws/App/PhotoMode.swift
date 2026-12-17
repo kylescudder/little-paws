@@ -15,15 +15,18 @@ struct CafePhoto: View {
             } else {
                 Canvas { context, size in
                     let layout = CafeLayout(store.game)
+                    let service = ServicePlan(store.game, layout: layout, operating: store.location.operating, weather: store.weather.kind,
+                                              neighbours: store.location.neighbourReservations)
                     let b = layout.bounds
-                    let scale = max(size.width / b.width, size.height / b.height) * camera.zoom
+                    let (fill, raise) = CafeScene.framing(layout: layout, service: service, size: size)
+                    let scale = fill * camera.zoom
                     var ctx = context
                     ctx.translateBy(x: (size.width - b.width * scale) / 2 + camera.offset.width,
-                                    y: (size.height - b.height * scale) / 2 + camera.offset.height)
+                                    y: (size.height - b.height * scale) / 2 - raise + camera.offset.height)
                     ctx.scaleBy(x: scale, y: scale)
                     ctx.translateBy(x: -b.minX, y: -b.minY)
                     CafeScene(store: store, camera: .constant(camera), onRoomTap: { _ in })
-                        .draw(PixelPainter(context: ctx), layout: layout, time: 0)
+                        .drawPhoto(PixelPainter(context: ctx), layout: layout, service: service)
                 }
                 .background(Color(hex: "C2CCA5"))
             }
@@ -41,10 +44,15 @@ struct CafePhoto: View {
     }
 
     /// The zoom that shows the whole café, with a little garden around it.
-    static func wholeCafeZoom(game: GameState, size: CGSize) -> CGFloat {
-        let b = CafeLayout(game).bounds
-        let fill = max(size.width / b.width, size.height / b.height)
-        return min(size.width / b.width, size.height / b.height) / fill * 0.94
+    @MainActor static func wholeCafe(store: GameStore, size: CGSize) -> CafeCamera {
+        let layout = CafeLayout(store.game)
+        let service = ServicePlan(store.game, layout: layout, operating: store.location.operating, weather: store.weather.kind,
+                                  neighbours: store.location.neighbourReservations)
+        let b = layout.bounds
+        let (fill, raise) = CafeScene.framing(layout: layout, service: service, size: size)
+        let zoom = min(size.width / b.width, size.height / b.height) / fill * 0.94
+        // Undo the live view's lift towards the doorstep, so the whole room sits in the middle.
+        return CafeCamera(offset: CGSize(width: 0, height: raise), zoom: zoom)
     }
 }
 
