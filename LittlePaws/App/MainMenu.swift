@@ -3,7 +3,7 @@ import SwiftUI
 struct MainMenu: View {
     let store: GameStore
     let enter: () -> Void
-    private enum Page { case menu, guide, credits }
+    private enum Page { case menu, guide, credits, slots }
     @State private var page = Page.menu
 
     var body: some View {
@@ -18,6 +18,12 @@ struct MainMenu: View {
                 case .menu:
                     actions(unit: unit)
                         .position(x: size.width / 2, y: size.height / 2 + 30 * unit)
+                    Button { page = .slots } label: { Label("Save slots", systemImage: "square.stack.fill") }
+                        .buttonStyle(MenuButton(unit: unit, primary: false))
+                        .position(x: size.width - max(135, 57 * unit), y: size.height - max(36, 16 * unit))
+                case .slots:
+                    SaveSlotsView(store: store, enter: enter) { page = .menu }
+                        .frame(width: min(size.width - 116, 740))
                 case .guide:
                     guide
                 case .credits:
@@ -32,7 +38,7 @@ struct MainMenu: View {
 
     private func actions(unit: CGFloat) -> some View {
         let title = store.hasStarted ? "Continue" : "Start"
-        let detail = store.saveWarning != nil ? "Playing without saving" : "Day \(store.game.day) · \(store.game.cafeName)"
+        let detail = store.saveWarning != nil ? "Choose Save slots" : "Day \(store.game.day) · \(store.game.cafeName)"
         return VStack(spacing: 3.5 * unit) {
             Button(action: enter) {
                 VStack(spacing: unit) {
@@ -46,6 +52,7 @@ struct MainMenu: View {
                 }.frame(width: 89 * unit, height: 26 * unit)
             }
             .buttonStyle(MenuButton(unit: unit, primary: true))
+            .disabled(store.saveWarning != nil)
             .accessibilityLabel(title)
             .accessibilityValue(store.hasStarted || store.saveWarning != nil ? detail : "")
             .accessibilityIdentifier("enterCafe")

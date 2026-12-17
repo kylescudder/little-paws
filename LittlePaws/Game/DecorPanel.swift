@@ -2,22 +2,24 @@ import SwiftUI
 
 /// The decorating catalogue: furniture with styles and colours, then floors and walls.
 struct DecorPanel: View {
-    enum Section: String, CaseIterable { case furniture = "Items", floor = "Floor", walls = "Walls", room = "Room", ideas = "Ideas" }
+    enum Section: String, CaseIterable, Identifiable {
+        case furniture = "Items", floor = "Floor", walls = "Walls", room = "Room", ideas = "Ideas", outside = "Outside", layouts = "Layouts"
+        var id: String { rawValue }
+    }
     @Bindable var store: GameStore
     /// Opening a piece or switching sections starts from the top of the panel.
     var scrollToTop: () -> Void = {}
     @State private var section: Section = .furniture
     @State private var category: DecorCategory = .lamps
     @State private var collectionOnly = false
+    @State private var favouritesOnly = false
     @State private var piece: String?
     @State private var expandPlot: RoomPlot?
     private var preparing: Bool { store.game.phase == .preparation }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Picker("Decorate", selection: $section) {
-                ForEach(Section.allCases, id: \.self) { Text($0.rawValue) }
-            }.pickerStyle(.segmented).accessibilityIdentifier("decorSection")
+            sectionPicker
             if !preparing {
                 Text("Browse freely. Buying, placing and changing finishes wait until before opening, while the café is quiet.")
                     .font(.system(size: 10, design: .rounded)).foregroundStyle(Color.moss)
@@ -34,6 +36,8 @@ struct DecorPanel: View {
                     piece = item.id
                     section = .furniture
                 }
+            case .outside: OutsidePanel(store: store)
+            case .layouts: LayoutsPanel(store: store)
             }
         }
         .onChange(of: piece) { _, _ in scrollToTop() }
@@ -41,13 +45,39 @@ struct DecorPanel: View {
         .onDisappear { store.save() }
     }
 
+    /// Seven sections in two rows, so every label stays readable in the narrow landscape panel.
+    /// Undo and redo sit beside them for every kind of decorating.
+    private var sectionPicker: some View {
+        HStack(alignment: .center, spacing: 6) {
+            WrapGrid(Section.allCases, columns: 4, spacing: 3) { option in
+                Button { section = option } label: {
+                    Text(option.rawValue).font(.system(size: 11, weight: .semibold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.75)
+                        .frame(maxWidth: .infinity, minHeight: 28)
+                        .foregroundStyle(section == option ? Color.paper : Color.ink)
+                        .background(section == option ? Color.moss : Color(hex: "EEE3C8"), in: RoundedRectangle(cornerRadius: 6))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(option.rawValue)
+                .accessibilityAddTraits(section == option ? .isSelected : [])
+            }.accessibilityIdentifier("decorSection")
+            if preparing { DesignHistoryButtons(store: store).fixedSize() }
+        }
+    }
+
     private var catalogue: some View {
         let items = Furniture.all.filter { $0.category == category && (!collectionOnly || store.game.owned[$0.id, default: 0] > 0) }
+        let filter = Binding<String>(get: { favouritesOnly ? "favourites" : category.rawValue }, set: { value in
+            favouritesOnly = value == "favourites"
+            if let chosen = DecorCategory(rawValue: value) { category = chosen }
+        })
         // Pieces come first so the short landscape panel opens straight onto them.
         return VStack(alignment: .leading, spacing: 10) {
             // One compact row of tools, so the cards below are fully visible on a landscape phone.
             HStack(spacing: 6) {
-                Picker("Category", selection: $category) { ForEach(DecorCategory.allCases, id: \.self) { Text($0.rawValue) } }
+                Picker("Category", selection: filter) {
+                    Label("Favourites", systemImage: "heart").tag("favourites")
+                    ForEach(DecorCategory.allCases, id: \.self) { Text($0.rawValue).tag($0.rawValue) }
+                }
                     .tint(Color.moss).fixedSize()
                 Spacer(minLength: 0)
                 Toggle(isOn: $collectionOnly) { Text("Owned").font(.system(size: 11, weight: .semibold, design: .rounded)).lineLimit(1).fixedSize() }
@@ -59,8 +89,12 @@ struct DecorPanel: View {
                         .accessibilityLabel("Restyle a piece").accessibilityIdentifier("restylePiece")
                 }.buttonStyle(CozyButtonStyle()).disabled(!preparing)
             }
-            WrapGrid(items, columns: 2, spacing: 8) { card($0) }
-            if items.isEmpty { Text("Nothing stored here yet.").font(.system(size: 11, design: .rounded)) }
+            if favouritesOnly {
+                FavouritesGrid(store: store) { piece = $0 }
+            } else {
+                WrapGrid(items, columns: 2, spacing: 8) { card($0) }
+                if items.isEmpty { Text("Nothing stored here yet.").font(.system(size: 11, design: .rounded)) }
+            }
             Text("\(Furniture.all.count) pieces · \(Furniture.all.reduce(0) { $0 + $1.looks }) looks to discover. Bought pieces stay yours. The box stores a piece; the brush restyles one in your café for free.")
                 .font(.system(size: 10, design: .rounded)).foregroundStyle(Color.moss)
             Text("Reading nooks: \(store.game.readingNooks.count) of \(GameState.maxReaders). A comfy chair beside a lamp invites a reader to stay with a book and a warm drink.")
@@ -99,7 +133,11 @@ struct DecorPanel: View {
                 .background(Color(hex: "EEE3C8"), in: RoundedRectangle(cornerRadius: 8))
                 .accessibilityElement().accessibilityLabel("\(item.name) preview")
                 .accessibilityValue("\(item.style(look.style).name), \(item.palette(look.palette).name)")
-            Text(item.name).font(.system(size: 18, weight: .bold, design: .serif))
+            HStack {
+                Text(item.name).font(.system(size: 18, weight: .bold, design: .serif))
+                Spacer()
+                FavouriteButton(store: store, id: item.id, look: look)
+            }
             Text("\(item.style(look.style).name) · \(item.palette(look.palette).name)")
                 .font(.system(size: 11, weight: .semibold, design: .rounded)).foregroundStyle(Color.moss)
                 .accessibilityIdentifier("chosenLook")

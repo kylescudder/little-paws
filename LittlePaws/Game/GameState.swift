@@ -106,6 +106,8 @@ struct GameState: Codable, Sendable {
     /// 2×2 squares bought beyond the original room, in the order they were bought.
     /// Missing in saves from before expansion.
     var extraPlots: [RoomPlot]?
+    /// Façade, awning, sign, garden beds and patio. Missing until the player first changes the outside.
+    var exterior: CafeExterior?
     var plots: Set<RoomPlot> { CafeRoom.original.union(extraPlots ?? []) }
     var expansionCount: Int { extraPlots?.count ?? 0 }
     func contains(column: Int, row: Int) -> Bool { plots.contains(.containing(column: column, row: row)) }

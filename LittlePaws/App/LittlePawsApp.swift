@@ -6,7 +6,7 @@ import SwiftUI
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-ui-testing") {
             let url = URL.documentsDirectory.appending(path: "ui-test-cafe.json")
-            if ProcessInfo.processInfo.arguments.contains("-reset-ui-test-save") { try? FileManager.default.removeItem(at: url) }
+            if ProcessInfo.processInfo.arguments.contains("-reset-ui-test-save") { SaveLibrary(original: url).clearFixtures() }
             let store = GameStore(saveURL: url)
             if ProcessInfo.processInfo.arguments.contains("-expansion-fixture") {
                 store.neighborhood.coins = 3000
@@ -63,6 +63,13 @@ import SwiftUI
                 store.game.report.served = 12
                 store.neighborhood.locations[0].operating = true
                 store.paused = true
+            }
+            if ProcessInfo.processInfo.arguments.contains("-closing-time") {
+                // A few seconds before close, running, so the day memory is taken on screen.
+                store.game.phase = .service
+                store.game.tick = GameState.dayLength - 6
+                store.neighborhood.locations[0].operating = true
+                store.paused = false
             }
             store.reduceMotionForTesting = ProcessInfo.processInfo.arguments.contains("-reduce-motion-fixture")
             if ProcessInfo.processInfo.arguments.contains("-slow-service-clock") { store.secondsPerServiceTick = 4 }

@@ -27,15 +27,7 @@ struct CafeScene: View {
                                       neighbours: store.location.neighbourReservations)
             let bounds = layout.bounds
             let sceneWidth = bounds.width, sceneHeight = bounds.height
-            let roomFill = max(geometry.size.width / sceneWidth, geometry.size.height / sceneHeight)
-            // Keep the door and the front tables above the dock while watching service.
-            let overview = layout.showsGarden || (service.open && !service.activities.isEmpty)
-            let focusBottom = layout.showsGarden ? 350.0 : 276.0
-            let preferred = service.open ? min(roomFill, geometry.size.height / 310) : roomFill
-            let fill = overview ? min(roomFill, max(100, geometry.size.height - 144) / (focusBottom - 58)) : preferred
-            let doorstep = geometry.size.height / 2 + (300 - bounds.midY) * fill
-            let raise = overview ? geometry.size.height / 2 + (focusBottom - bounds.midY) * fill - geometry.size.height + 94
-                : service.open ? max(0, doorstep - geometry.size.height + 72) : 0
+            let (fill, raise) = Self.framing(layout: layout, service: service, size: geometry.size)
             // A bigger café can be pinched out far enough to see the whole room at once.
             let minZoom = min(0.85, min(geometry.size.width / sceneWidth, geometry.size.height / sceneHeight) / fill)
             let scale = fill * camera.zoom * magnification
@@ -110,6 +102,25 @@ struct CafeScene: View {
             .accessibilityHint(store.restyling ? "Tap a piece in your café to restyle it" : store.removing ? "Tap a piece to store it" : store.selectedFurniture == nil ? "Drag to look around, pinch to zoom. Choose Decorate to arrange furniture" : (store.selectedFurniture.flatMap { Furniture.find($0).activityHint } ?? "Tap an empty floor tile to place your furniture"))
         }
     }
+    /// How the room fills a view, shared with photo mode so a picture frames exactly what the player sees.
+    static func framing(layout: CafeLayout, service: ServicePlan, size: CGSize) -> (fill: CGFloat, raise: CGFloat) {
+        let bounds = layout.bounds
+        let roomFill = max(size.width / bounds.width, size.height / bounds.height)
+        // Keep the door and the front tables above the dock while watching service.
+        let overview = layout.showsGarden || (service.open && !service.activities.isEmpty)
+        let focusBottom = layout.showsGarden ? 350.0 : 276.0
+        let preferred = service.open ? min(roomFill, size.height / 310) : roomFill
+        let fill = overview ? min(roomFill, max(100, size.height - 144) / (focusBottom - 58)) : preferred
+        let doorstep = size.height / 2 + (300 - bounds.midY) * fill
+        let raise = overview ? size.height / 2 + (focusBottom - bounds.midY) * fill - size.height + 94
+            : service.open ? max(0, doorstep - size.height + 72) : 0
+        return (fill, raise)
+    }
+    /// Develops a photo of this room at the moment on screen, so a picture shows exactly this café.
+    func drawPhoto(_ p: PixelPainter, layout: CafeLayout, service: ServicePlan) {
+        let time = sceneTime(.now)
+        draw(p, layout: layout, time: motionIsReduced ? 0 : time, frame: service.frame(at: time, reduced: motionIsReduced), activities: service.activities)
+    }
     private func sceneTime(_ date: Date) -> Double {
         if store.game.phase == .service { return motionIsReduced ? Double(store.game.tick) : store.serviceTime(at: date) }
         return motionIsReduced ? 0 : date.timeIntervalSinceReferenceDate
@@ -144,6 +155,9 @@ struct CafeScene: View {
         let b = layout.bounds
         let cells = layout.tiles.map { (tile: $0, rect: layout.cell($0)) }
         p.outdoors(in:CGRect(x:b.minX-250,y:b.minY-160,width:b.width+500,height:b.height+320),season:season,weather:weather,time:time,evening:evening)
+        if let outside = game.exterior { p.sceneExterior(outside,layout:layout,season:season,foreground:false) }
+        // The outside walls take the façade paint; cafés that never chose one keep their walnut.
+        let facade = (game.exterior?.facade ?? .walnut).tones
         // The building follows the room's outline: a soft shadow, a dark frame, then a warm lining.
         for cell in cells { let r = cell.rect; p.rect(r.minX-6,r.minY+3,r.width+18,r.height+7,"9B9D78") }
         for cell in cells { let r = cell.rect; p.rect(r.minX-10,r.minY-10,r.width+20,r.height+12,"67432E") }
@@ -203,9 +217,7 @@ struct CafeScene: View {
         // It hangs on the back wall nearest the door, or the widest stretch of wall left.
         if let sign = layout.sign {
             let x = sign.x, dy = sign.dy
-            p.rect(x+12,31+dy,2,11,"81664B"); p.rect(x+98,31+dy,2,11,"81664B")
-            p.rect(x,40+dy,113,25,"6B7C5E"); p.rect(x+3,43+dy,107,19,game.signColor)
-            p.text(String(game.cafeName.prefix(20)),x+56,52+dy,size:10,color:"FFF1D0")
+            p.cafeSign(game.exterior?.sign ?? .board,color:game.signColor,name:game.cafeName,x:x,top:40+dy)
         }
 
         // Subtle contact shadows anchor only the furniture the player actually placed.
@@ -241,16 +253,17 @@ struct CafeScene: View {
                 var x0 = rect.minX - (open.left ? 10 : 0), x1 = rect.maxX + (open.right ? 10 : 0)
                 if r == CafeLayout.doorRow {
                     // Leave the doorway open.
-                    if x0 < CafeLayout.door.lowerBound { p.rect(x0,rect.maxY-4,min(x1,CafeLayout.door.lowerBound)-x0,8,"9F7B55") }
+                    if x0 < CafeLayout.door.lowerBound { p.rect(x0,rect.maxY-4,min(x1,CafeLayout.door.lowerBound)-x0,8,facade.shade) }
                     x0 = max(x0, CafeLayout.door.upperBound)
                 }
-                if x1 > x0 { p.rect(x0,rect.maxY-4,x1-x0,8,"9F7B55") }
+                if x1 > x0 { p.rect(x0,rect.maxY-4,x1-x0,8,facade.shade) }
             }
             let top = rect.minY - (layout.isWall(c,r) ? 5 : 0), bottom = rect.maxY + (open.front ? 2 : 0)
-            if open.left { p.rect(rect.minX-10,top,10,bottom-top,"A7835E"); p.rect(rect.minX-6,top,3,bottom-top-(open.front ? 9 : 0),"C1A179") }
-            if open.right { p.rect(rect.maxX,top,10,bottom-top,"A7835E"); p.rect(rect.maxX+2,top,3,bottom-top-(open.front ? 9 : 0),"C1A179") }
+            if open.left { p.rect(rect.minX-10,top,10,bottom-top,facade.main); p.rect(rect.minX-6,top,3,bottom-top-(open.front ? 9 : 0),facade.light) }
+            if open.right { p.rect(rect.maxX,top,10,bottom-top,facade.main); p.rect(rect.maxX+2,top,3,bottom-top-(open.front ? 9 : 0),facade.light) }
         }
         p.rect(342,282,76,6,"D3B68B"); p.rect(348,288,64,5,"BCA77F")
+        if let outside = game.exterior { p.sceneExterior(outside,layout:layout,season:season,foreground:true) }
         // The room is dim by default so light has somewhere to fall. A darkness layer covers the
         // interior, then windows and placed lamps erase stepped pools from it. The glass is cut out
         // so indoor shade never washes over the cool weather outside.

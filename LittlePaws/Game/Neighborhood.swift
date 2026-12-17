@@ -65,6 +65,8 @@ struct Neighborhood: Codable, Sendable {
     var weather: CafeWeather?
     // Missing in existing saves, and after the player skips or finishes the guide.
     var firstDayGuide: FirstDayGuide?
+    /// Saved layouts, favourite looks and the photo album index. Missing in older saves.
+    var creative: CreativeRecord?
     var goodwill: Int { locations.reduce(0) { $0 + $1.state.reputation } }
     var activeIndex: Int { locations.firstIndex { $0.id == activeID } ?? 0 }
     var welcomedCatIDs: Set<String> { Set(locations.flatMap { $0.state.staff.map(\.id) }) }
