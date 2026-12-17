@@ -10,12 +10,15 @@ jobs:
     # Little Paws has no site; its end-to-end tests are the UI journeys
     # through the real app. Together they take about an hour on this image,
     # longer than one hosted runner reliably lasts, so the test classes are
-    # split across three runners. Each test also gets its own time limit, so
-    # a stuck journey fails by itself instead of using up the job, and the
-    # test step stops in time for the evidence to be saved.
+    # split across three runners. They take turns: started together, they
+    # were not given macOS runners, and the simulator build needs one too.
+    # Each test also gets its own time limit, so a stuck journey fails by
+    # itself instead of using up the job, and the test step stops in time
+    # for the evidence to be saved.
     timeout-minutes: 60
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
         shard: [1, 2, 3]
     steps:
