@@ -4,15 +4,20 @@ on:
 permissions:
   contents: read
 jobs:
-  e2e:
-    name: E2E tests
+  shard:
+    name: E2E shard ${{ matrix.shard }} of 3
     runs-on: xcode-27
     # Little Paws has no site; its end-to-end tests are the UI journeys
-    # through the real app. On this image they take about an hour, plus
-    # the build, so the job allows two. Each test gets its own time limit
-    # below, so a stuck journey fails by itself instead of using up the job,
-    # and the test step stops in time for the evidence to be saved.
-    timeout-minutes: 120
+    # through the real app. Together they take about an hour on this image,
+    # longer than one hosted runner reliably lasts, so the test classes are
+    # split across three runners. Each test also gets its own time limit, so
+    # a stuck journey fails by itself instead of using up the job, and the
+    # test step stops in time for the evidence to be saved.
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -23,10 +28,22 @@ jobs:
           cp Config/Secrets.xcconfig.example Config/Secrets.xcconfig
           xcodegen generate
       - name: Run end-to-end tests
-        timeout-minutes: 105
+        timeout-minutes: 50
+        env:
+          SHARD: ${{ matrix.shard }}
+          SHARDS: 3
         run: |
           set -o pipefail
           mkdir -p .artifacts/e2e-ci
+          # Every XCTestCase class in the UI test target, sorted by name and
+          # dealt out in turn, so a new journey class joins a shard by itself.
+          classes="$(grep -hoE 'class [A-Za-z0-9_]+: XCTestCase' LittlePawsUITests/*.swift \
+            | awk '{ sub(":", "", $2); print $2 }' | sort \
+            | awk -v shard="$SHARD" -v shards="$SHARDS" '(NR - 1) % shards == shard - 1')"
+          test -n "$classes" || (echo "::error::Shard $SHARD has no UI test classes" && exit 1)
+          echo "Shard $SHARD of $SHARDS runs: $(echo "$classes" | tr '\n' ' ')"
+          only_testing=()
+          while IFS= read -r class; do only_testing+=("-only-testing:LittlePawsUITests/$class"); done <<< "$classes"
           simulator_id="$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/{print $2; exit}')"
           test -n "$simulator_id" || (echo '::error::No available iPhone simulator' && exit 1)
           xcodebuild test -project LittlePaws.xcodeproj -scheme LittlePawsUITests \
@@ -34,15 +51,31 @@ jobs:
             -resultBundlePath .artifacts/e2e-ci/LittlePawsUITests.xcresult \
             -test-timeouts-enabled YES -default-test-execution-time-allowance 900 \
             -maximum-test-execution-time-allowance 1200 \
+            "${only_testing[@]}" \
             CODE_SIGNING_ALLOWED=NO 2>&1 | tee .artifacts/e2e-ci/run.log
       - name: Save test reports and evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-evidence
+          name: e2e-evidence-${{ matrix.shard }}
           retention-days: 7
           # Evidence lives under the ignored .artifacts/, which
           # upload-artifact skips unless hidden files are included.
           include-hidden-files: true
           path: |
             .artifacts/e2e-ci/
+  e2e:
+    # Keeps the single "E2E tests" check the house apps share: it passes
+    # only when every shard ran and passed.
+    name: E2E tests
+    needs: shard
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check every shard passed
+        env:
+          SHARDS_RESULT: ${{ needs.shard.result }}
+        run: |
+          echo "Shards: $SHARDS_RESULT"
+          test "$SHARDS_RESULT" = success
