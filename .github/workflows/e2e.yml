@@ -1,11 +1,11 @@
-name: End-to-end
+name: E2E
 on:
   pull_request:
 permissions:
   contents: read
 jobs:
   shard:
-    name: E2E shard ${{ matrix.shard }} of 3
+    name: E2E (shard ${{ matrix.shard }} of 3)
     # Long UI sessions on xcode-27 repeatedly lost the runner before
     # the step timeout or artifact upload. Keep the release and unit build
     # on Xcode 27 and run the UI journeys on the separate Sequoia image.
@@ -89,9 +89,9 @@ jobs:
           path: |
             .artifacts/e2e-ci/
   e2e:
-    # Keeps the single "E2E tests" check the house apps share: it passes
+    # Keeps the single "E2E" check the house apps share: it passes
     # only when every shard ran and passed.
-    name: E2E tests
+    name: E2E
     needs: shard
     if: always()
     runs-on: ubuntu-latest
