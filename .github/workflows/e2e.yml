@@ -1,11 +1,11 @@
-name: End-to-end
+name: E2E
 on:
   pull_request:
 permissions:
   contents: read
 jobs:
   e2e:
-    name: E2E tests
+    name: E2E
     runs-on: xcode-27
     # Little Paws has no site; its end-to-end tests are the UI journeys
     # through the real app, which take about half an hour on this image.

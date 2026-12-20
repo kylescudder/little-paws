@@ -21,7 +21,7 @@ are no extensions, purchases, remote services, tracking or account features.
    as single-line base64. The raw P8 secret retains its actual line breaks.
    Prefer a private secret input or `gh secret set --body-file`; never paste
    credentials into a chat, issue, PR description or command-line literal.
-6. Run **iOS · Build**. Then run **iOS · TestFlight** on `main` with
+6. Run **Build (iOS)**. Then run **Release (iOS)** on `main` with
    `verify_delivery_id` empty. The runner label matches the house apps.
 7. Confirm the processed build in App Store Connect, complete beta information
    and select internal TestFlight groups. Add the build to the intended group;
