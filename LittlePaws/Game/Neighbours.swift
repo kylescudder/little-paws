@@ -105,13 +105,13 @@ extension CafeLocation {
         return todaysNeighbours.filter { state.tick >= $0.arrival }
     }
 
-    mutating func serveNeighbours(at tick: Int, state: inout GameState) {
+    mutating func serveNeighbours(at tick: Int, state: inout GameState, weather: WeatherKind = .clear) {
         guard tick % 8 == 0, let guest = todaysNeighbours.first(where: { $0.arrival == tick }) else {
-            state.advance()
+            state.advance(weather: weather)
             return
         }
         var page = page(for: guest)
-        let sale = state.advance(usual: guest.usual)
+        let sale = state.advance(usual: guest.usual, weather: weather)
         page.lastOrder = sale?.name
         page.lastRecipe = sale?.id
         save(page, for: guest)
