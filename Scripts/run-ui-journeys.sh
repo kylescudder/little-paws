@@ -3,7 +3,8 @@
 # and finished result bundle. A stalled class can't hold earlier results open.
 set -euo pipefail
 
-simulator_id="${1:?Pass a simulator ID followed by the UI test class names}"
+simulator="${1:?Pass a simulator ID or name and OS followed by the UI test class names}"
+if [[ "$simulator" != name=* ]]; then simulator="id=$simulator"; fi
 shift
 if (( $# == 0 )); then
   echo "No UI test classes selected" >&2
@@ -12,7 +13,7 @@ fi
 output="${E2E_OUTPUT:-.artifacts/e2e-ci}"
 mkdir -p "$output"
 options=(-project LittlePaws.xcodeproj -scheme LittlePawsUITests
-         -configuration Debug -destination "platform=iOS Simulator,id=$simulator_id"
+         -configuration Debug -destination "platform=iOS Simulator,$simulator"
          -derivedDataPath .artifacts/e2e-build CODE_SIGNING_ALLOWED=NO)
 
 xcodebuild build-for-testing "${options[@]}" 2>&1 | tee "$output/build.log"

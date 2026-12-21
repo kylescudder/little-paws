@@ -6,15 +6,12 @@ permissions:
 jobs:
   shard:
     name: E2E shard ${{ matrix.shard }} of 3
-    runs-on: xcode-27
-    # Little Paws has no site; its end-to-end tests are the UI journeys
-    # through the real app. Together they take about an hour on this image,
-    # longer than one hosted runner reliably lasts, so the test classes are
-    # split across three runners. They take turns: started together, they
-    # were not given macOS runners, and the simulator build needs one too.
-    # Each test also gets its own time limit, so a stuck journey fails by
-    # itself instead of using up the job, and the test step stops in time
-    # for the evidence to be saved.
+    # Long UI sessions on xcode-27 repeatedly lost the runner before
+    # the step timeout or artifact upload. Keep the release and unit build
+    # on Xcode 27 and run the UI journeys on the separate Sequoia image.
+    runs-on: macos-15
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -27,6 +24,7 @@ jobs:
           persist-credentials: false
       - name: Generate Xcode project
         run: |
+          xcodebuild -version
           brew install xcodegen
           cp Config/Secrets.xcconfig.example Config/Secrets.xcconfig
           xcodegen generate
@@ -46,9 +44,7 @@ jobs:
           echo "Shard $SHARD of $SHARDS runs: $(echo "$classes" | tr '\n' ' ')"
           suites=()
           while IFS= read -r suite; do suites+=("$suite"); done <<< "$classes"
-          simulator_id="$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/{print $2; exit}')"
-          test -n "$simulator_id" || (echo '::error::No available iPhone simulator' && exit 1)
-          Scripts/run-ui-journeys.sh "$simulator_id" "${suites[@]}"
+          Scripts/run-ui-journeys.sh 'name=iPhone 17 Pro,OS=26.2' "${suites[@]}"
       - name: Save test reports and evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
