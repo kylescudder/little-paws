@@ -6,15 +6,12 @@ permissions:
 jobs:
   shard:
     name: E2E shard ${{ matrix.shard }} of 3
-    runs-on: xcode-27
-    # Little Paws has no site; its end-to-end tests are the UI journeys
-    # through the real app. Together they take about an hour on this image,
-    # longer than one hosted runner reliably lasts, so the test classes are
-    # split across three runners. They take turns: started together, they
-    # were not given macOS runners, and the simulator build needs one too.
-    # Each test also gets its own time limit, so a stuck journey fails by
-    # itself instead of using up the job, and the test step stops in time
-    # for the evidence to be saved.
+    # Long UI sessions on xcode-27 repeatedly lost the runner before
+    # the step timeout or artifact upload. Keep the release and unit build
+    # on Xcode 27 and run the UI journeys on the separate Sequoia image.
+    runs-on: macos-15
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -27,17 +24,49 @@ jobs:
           persist-credentials: false
       - name: Generate Xcode project
         run: |
+          xcodebuild -version
           brew install xcodegen
           cp Config/Secrets.xcconfig.example Config/Secrets.xcconfig
           xcodegen generate
+      - name: Wait for a compatible iPhone simulator
+        id: simulator
+        timeout-minutes: 3
+        run: |
+          mkdir -p .artifacts/e2e-ci
+          # On a cold host Xcode can return only the generic placeholder
+          # while CoreSimulator is starting. Prime it before querying the scheme.
+          for attempt in {1..6}; do
+            if (( attempt > 1 )); then sleep 5; fi
+            echo "Discovering iPhones (attempt $attempt)"
+            xcrun simctl list devices available > .artifacts/e2e-ci/devices.txt || continue
+            xcodebuild -project LittlePaws.xcodeproj -scheme LittlePawsUITests -showdestinations \
+              > .artifacts/e2e-ci/destinations.txt 2>&1 || continue
+            simulator_id="$(awk '
+              /Ineligible destinations|Destinations incompatible/ { exit }
+              /platform:iOS Simulator,/ && /name:iPhone/ && !/error:/ {
+                if (!match($0, /id:[0-9A-Fa-f-]+,/)) next
+                id = substr($0, RSTART + 3, RLENGTH - 4)
+                if (!fallback) fallback = id
+                if (/OS:26[.]2,/ && /name:iPhone 17 Pro *}/) preferred = id
+              }
+              END { print preferred ? preferred : fallback }
+            ' .artifacts/e2e-ci/destinations.txt)"
+            if [[ -n "$simulator_id" ]]; then
+              grep -F "$simulator_id" .artifacts/e2e-ci/destinations.txt
+              echo "id=$simulator_id" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo "::error::No compatible iPhone appeared for LittlePawsUITests"
+          exit 1
       - name: Run end-to-end tests
         timeout-minutes: 50
         env:
+          SIMULATOR_ID: ${{ steps.simulator.outputs.id }}
           SHARD: ${{ matrix.shard }}
           SHARDS: 3
         run: |
           set -o pipefail
-          mkdir -p .artifacts/e2e-ci
           # Every XCTestCase class in the UI test target, sorted by name and
           # dealt out in turn, so a new journey class joins a shard by itself.
           classes="$(grep -hoE 'class [A-Za-z0-9_]+: XCTestCase' LittlePawsUITests/*.swift \
@@ -45,17 +74,9 @@ jobs:
             | awk -v shard="$SHARD" -v shards="$SHARDS" '(NR - 1) % shards == shard - 1')"
           test -n "$classes" || (echo "::error::Shard $SHARD has no UI test classes" && exit 1)
           echo "Shard $SHARD of $SHARDS runs: $(echo "$classes" | tr '\n' ' ')"
-          only_testing=()
-          while IFS= read -r class; do only_testing+=("-only-testing:LittlePawsUITests/$class"); done <<< "$classes"
-          simulator_id="$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/{print $2; exit}')"
-          test -n "$simulator_id" || (echo '::error::No available iPhone simulator' && exit 1)
-          xcodebuild test -project LittlePaws.xcodeproj -scheme LittlePawsUITests \
-            -configuration Debug -destination "platform=iOS Simulator,id=$simulator_id" \
-            -resultBundlePath .artifacts/e2e-ci/LittlePawsUITests.xcresult \
-            -test-timeouts-enabled YES -default-test-execution-time-allowance 900 \
-            -maximum-test-execution-time-allowance 1200 \
-            "${only_testing[@]}" \
-            CODE_SIGNING_ALLOWED=NO 2>&1 | tee .artifacts/e2e-ci/run.log
+          suites=()
+          while IFS= read -r suite; do suites+=("$suite"); done <<< "$classes"
+          Scripts/run-ui-journeys.sh "$SIMULATOR_ID" "${suites[@]}"
       - name: Save test reports and evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -39,28 +39,31 @@ import XCTest
         }
     }
     func testEveryCataloguePageAndPiece() {
-        let app=launch([])
+        // Keep the room behind the catalogue still while inspecting its swatches.
+        let app = launch(["-reduce-motion-fixture"])
+        continueAfterFailure = false
         app.buttons["tabDecorate"].tap()
         var current="Lamps"
         for (category, pieces) in catalogue {
             if category != current {
                 app.buttons.matching(NSPredicate(format:"label == %@ OR label CONTAINS 'Category'", current)).firstMatch.tap()
-                XCTAssertTrue(app.buttons[category].firstMatch.waitForExistence(timeout:5))
-                app.buttons[category].firstMatch.tap()
+                let option = app.buttons[category].firstMatch
+                XCTAssertTrue(option.exists || option.waitForExistence(timeout: 5))
+                option.tap()
                 current=category
             }
             capture("catalogue-\(category)")
             for piece in pieces {
-                let customise=app.buttons["Customise \(piece)"]
-                XCTAssertTrue(customise.waitForExistence(timeout:5), piece)
+                let customise = app.buttons["Customise \(piece)"].firstMatch
+                XCTAssertTrue(customise.exists || customise.waitForExistence(timeout: 5), piece)
                 customise.tap()
-                XCTAssertTrue(app.buttons["Buy \(piece)"].waitForExistence(timeout:5), piece)
+                let buy = app.buttons["Buy \(piece)"].firstMatch
+                XCTAssertTrue(buy.exists || buy.waitForExistence(timeout: 5), piece)
                 capture("piece-\(piece)-styles")
                 app.scrollViews.firstMatch.swipeUp(velocity: .slow)
                 capture("piece-\(piece)-colours")
-                app.scrollViews.firstMatch.swipeDown(velocity: .fast)
-                app.scrollViews.firstMatch.swipeDown(velocity: .fast)
-                app.buttons["All \(category.lowercased())"].tap()
+                // XCTest scrolls to the back button as part of the tap.
+                app.buttons["All \(category.lowercased())"].firstMatch.tap()
             }
         }
     }

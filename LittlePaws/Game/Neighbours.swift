@@ -204,7 +204,7 @@ extension CafeLocation {
     var neighbourEvent: GameEvent {
         let guests = todaysNeighbours
         let guest = guests.first { $0.birthday(on: state.day) != nil }
-            ?? guests.first { page(for: $0).canAnswer }
+            ?? guests.first { self.page(for: $0).canAnswer }
             ?? guests[(state.day - 1) % guests.count]
         let page = page(for: guest)
         let birthday = guest.birthday(on: state.day)

@@ -52,7 +52,11 @@ Register that explicit bundle ID in Apple Developer and create the Little Paws i
 
 ## Releasing
 
-The **iOS · Build** GitHub Action (check *Build and test for simulator*) generates the project, builds it and runs the unit tests on pull requests and main pushes. **End-to-end** (check *E2E tests*), named like the other house apps' end-to-end workflow, runs the UI journeys on pull requests. It splits the test classes into three shards that run one after another on fresh simulator runners, and passes only when every shard passes. Each shard keeps its result bundle and log as an `e2e-evidence-<shard>` artifact for seven days. **iOS · TestFlight** runs the unit tests, validates signing, archives Release, checks the archived app, exports an IPA, uploads it and waits for Apple processing. It runs for app/release changes on `main` or a manual run on `main`. Retries use a fresh `<run>.<attempt>` build number. A manual `verify_delivery_id` run checks an existing upload without uploading again.
+The **iOS · Build** GitHub Action (check *Build and test for simulator*) generates the project, builds it and runs the unit tests on pull requests and main pushes with Xcode 27.
+
+**End-to-end** (check *E2E tests*) runs the UI journeys on pull requests using Xcode 26.3. Each runner waits for an iPhone that Xcode lists for the UI scheme, preferring iPhone 17 Pro on iOS 26.2. The workflow splits the test classes into three shards that run one after another on fresh simulator runners, and passes only when every shard passes. Each shard builds once and starts a fresh XCTest runner for each class. Its `e2e-evidence-<shard>` artifact keeps per-class results, screenshots and logs for seven days. To reproduce a group locally after setup, run `Scripts/run-ui-journeys.sh <simulator-id> DecorShowcaseTests ManagerForecastJourneyTests` with a fresh `E2E_OUTPUT` directory for each run.
+
+**iOS · TestFlight** uses Xcode 27. It runs the unit tests, validates signing, archives Release, checks the archived app, exports an IPA, uploads it and waits for Apple processing. It runs for app/release changes on `main` or a manual run on `main`. Retries use a fresh `<run>.<attempt>` build number. A manual `verify_delivery_id` run checks an existing upload without uploading again.
 
 Configure these repository Actions secrets; the names match the house apps:
 

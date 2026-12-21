@@ -82,5 +82,8 @@ schemes:
       config: Debug
       executable: LittlePaws
     test:
+      # The journeys attach their own named screenshots. Avoid encoding video
+      # throughout every test, including the long catalogue and service runs.
+      preferredScreenCaptureFormat: screenshots
       targets:
         - LittlePawsUITests
