@@ -90,8 +90,17 @@ import XCTest
         app.buttons["manager-train-ollie"].tap()
         app.buttons["promote-ollie"].tap()
         let forecast = app.switches["managerForecast"].firstMatch
-        XCTAssertTrue(forecast.waitForExistence(timeout: 5))
+        // A tap that also scrolls the switch into view can land before the
+        // panel settles. Bring it on screen first, then check the policy UI.
+        if !forecast.isHittable { app.scrollViews.firstMatch.swipeUp() }
+        guard forecast.wait(for: \.isHittable, toEqual: true, timeout: 5) else {
+            return XCTFail("Forecast switch was not reachable after promotion")
+        }
         forecast.tap()
+        let explanation = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'The co-op fills'")).firstMatch
+        guard explanation.waitForExistence(timeout: 5) else {
+            return XCTFail("The manager did not switch from stock targets to forecast ordering")
+        }
         XCTAssertEqual(forecast.value as? String, "1")
         // 900 − 24 notice − 45 lesson − 60 promotion = 771. The forecast order,
         // which counts regulars and pairings, costs 18 and isn't repeated.
