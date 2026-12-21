@@ -40,8 +40,15 @@ import UIKit
 
     init(settings: SoundSettings = SoundSettings()) {
         self.settings = settings
-        // The unit-test host stays silent; UI journeys run the real mix.
-        enabled = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil
+        // The unit-test host stays silent. UI journeys stay silent too unless they test the
+        // sound itself: every effect starts a player on the main thread, and on a simulator
+        // without audio hardware those calls can stall the app for minutes.
+        var enabled = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil
+        #if DEBUG
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("-ui-testing") && !arguments.contains("-ui-test-sound") { enabled = false }
+        #endif
+        self.enabled = enabled
         guard enabled else { return }
         do { try AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default) }
         catch { logger.error("Audio session category failed: \(error.localizedDescription)") }

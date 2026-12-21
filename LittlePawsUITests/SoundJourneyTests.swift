@@ -41,7 +41,7 @@ import XCTest
     func testMixLevelsPersistAndLayersFollowRainGuestsAndPause() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-ui-testing", "-reset-ui-test-save", "-weather-rain", "-season-autumn"]
+        app.launchArguments = ["-ui-testing", "-ui-test-sound", "-reset-ui-test-save", "-weather-rain", "-season-autumn"]
         app.launchIntoCafe()
         let skip = app.buttons["Skip tutorial"]
         if skip.waitForExistence(timeout: 5) { skip.tap() }
@@ -88,7 +88,7 @@ import XCTest
         app.terminate()
 
         // The mix is the player's, not the save's: it returns after relaunch.
-        app.launchArguments = ["-ui-testing", "-weather-rain", "-season-autumn"]
+        app.launchArguments = ["-ui-testing", "-ui-test-sound", "-weather-rain", "-season-autumn"]
         app.launchIntoCafe()
         _ = openSound(app)
         XCTAssertEqual(app.sliders["musicVolume"].value as? String, "0%")

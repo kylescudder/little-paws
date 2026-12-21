@@ -11,7 +11,7 @@ Little Paws has an original, fully offline soundscape. Every clip is generated b
 
 ## Player controls
 
-Your café → Sound has three independent sliders: Music (65% by default), Café ambience (70%) and Sound effects (70%). Moving a slider to zero turns that part off. "In the room now" lists the layers being heard. The levels are kept in `UserDefaults` (`cafeSound`), separate from café saves, so saves and customisations are untouched and older saves need no migration. UI tests use a separate key that is reset with `-reset-ui-test-save`.
+Your café → Sound has three independent sliders: Music (65% by default), Café ambience (70%) and Sound effects (70%). Moving a slider to zero turns that part off. "In the room now" lists the layers being heard. The levels are kept in `UserDefaults` (`cafeSound`), separate from café saves, so saves and customisations are untouched and older saves need no migration. UI tests use a separate key that is reset with `-reset-ui-test-save`. Under `-ui-testing` the game is silent unless the journey also passes `-ui-test-sound`, as the sound journeys do. On a CI simulator without audio hardware, main-thread player calls can stall the app for minutes.
 
 ## Device behaviour
 
