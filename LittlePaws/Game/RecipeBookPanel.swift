@@ -6,6 +6,7 @@ struct MenuPanel: View {
     enum Filter: Hashable { case all, onMenu, chapter(RecipeChapter) }
 
     @Bindable var store: GameStore
+    let close: () -> Void
     @State private var page = Page.menu
     @State private var filter = Filter.all
     @State private var keptOnScreen: Set<String> = []
@@ -15,22 +16,36 @@ struct MenuPanel: View {
     private var preparing: Bool { game.phase == .preparation }
 
     var body: some View {
-        ScrollViewReader { proxy in content(proxy) }
-    }
-
-    private func content(_ proxy: ScrollViewProxy) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Picker("Menu page", selection: $page) {
-                ForEach(Page.allCases, id: \.self) { Text($0.rawValue) }
-            }.pickerStyle(.segmented).accessibilityIdentifier("menuPage")
-            switch page {
-            case .menu: menuPage
-            case .book: bookPage
+        PanelFrame(close: close) {
+            HStack(spacing: 6) {
+                ForEach(Page.allCases, id: \.self) { option in
+                    Button { page = option } label: {
+                        Text(option.rawValue).frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(CozyButtonStyle(accent: page == option))
+                    .accessibilityAddTraits(page == option ? .isSelected : [])
+                }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Menu page")
+            .accessibilityIdentifier("menuPage")
+        } content: { proxy in
+            VStack(alignment: .leading, spacing: 8) {
+                switch page {
+                case .menu: menuPage
+                case .book: bookPage
+                }
+            }
+            .onChange(of: page) {
+                filter = .all
+                selected = nil
+                keptOnScreen = []
+                proxy.scrollTo("panelTop", anchor: .top)
+            }
+            .onChange(of: selected) { _, id in
+                if id != nil { proxy.scrollTo("recipePage", anchor: .center) }
             }
         }
-        .onChange(of: page) { filter = .all; selected = nil; keptOnScreen = [] }
-        // The panel's own scroll view brings an opened page into sight, without animation.
-        .onChange(of: selected) { _, id in if id != nil { proxy.scrollTo("recipePage", anchor: .center) } }
         .onDisappear { store.save() }
     }
 
@@ -102,20 +117,22 @@ struct MenuPanel: View {
         let item = game.menu[index]
         let mastery = game.mastery(of: recipe.id)
         return VStack(alignment: .leading, spacing: 7) {
-            HStack(alignment: .top, spacing: 8) {
-                DishPortrait(recipe: recipe).frame(width: 40, height: 36)
-                VStack(alignment: .leading, spacing: 3) {
-                    Toggle(isOn: Binding(get: { game.menu[index].enabled }, set: { setEnabled(index, $0) })) {
+            Toggle(isOn: Binding(get: { game.menu[index].enabled }, set: { setEnabled(index, $0) })) {
+                HStack(spacing: 8) {
+                    DishPortrait(recipe: recipe).frame(width: 40, height: 36)
+                    VStack(alignment: .leading, spacing: 3) {
                         Text(item.name).font(.system(size: 14, weight: .bold, design: .serif))
-                    }.tint(Color.moss).disabled(!preparing)
-                    HStack(spacing: 6) {
-                        MasteryStars(mastery: mastery)
-                        Text(mastery.label).font(.system(size: 10, design: .rounded))
-                        if game.todaysSpecial == recipe.id { Badge(text: "Special") }
-                        if game.signatureDish == recipe.id { Badge(text: "Signature") }
+                        HStack(spacing: 6) {
+                            MasteryStars(mastery: mastery)
+                            Text(mastery.label).font(.system(size: 10, design: .rounded))
+                            if game.todaysSpecial == recipe.id { Badge(text: "Special") }
+                            if game.signatureDish == recipe.id { Badge(text: "Signature") }
+                        }
                     }
-                }
+                }.frame(minHeight: CozyButtonStyle.minimumSize)
             }
+            .accessibilityLabel(item.name)
+            .tint(Color.moss).disabled(!preparing)
             Text("Co-op margin \(item.price - recipe.localCost) each · Above \(recipe.fairLimit) some guests pass.")
                 .font(.system(size: 11, weight: .semibold, design: .rounded))
             Text(ingredientDescription(recipe)).font(.system(size: 10, design: .rounded)).foregroundStyle(Color.moss)
@@ -269,12 +286,7 @@ struct MenuPanel: View {
                         filter = option
                         keptOnScreen = []
                     }
-                    .font(.system(size: 11, weight: .bold, design: .rounded))
-                    .padding(.horizontal, 10).frame(minHeight: 32)
-                    .foregroundStyle(filter == option ? Color.paper : Color.ink)
-                    .background(filter == option ? Color.moss : Color(hex: "EFD9AD"))
-                    .overlay(Rectangle().strokeBorder(Color.ink.opacity(0.2), lineWidth: 1))
-                    .buttonStyle(.plain)
+                    .buttonStyle(CozyButtonStyle(accent: filter == option))
                     .accessibilityAddTraits(filter == option ? .isSelected : [])
                 }
             }
