@@ -11,15 +11,18 @@ extension Color {
     static let clay = Color(hex: "BC7250")
 }
 struct CozyButtonStyle: ButtonStyle {
+    static let minimumSize: CGFloat = 44
     var accent = false
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 12, weight: .bold, design: .rounded))
-            .padding(.horizontal, 12).frame(minHeight: 40)
+        let shape = RoundedRectangle(cornerRadius: 10)
+        return configuration.label
+            .font(.system(size: 13, weight: .bold, design: .rounded))
+            .padding(.horizontal, 10)
+            .frame(minWidth: Self.minimumSize, minHeight: Self.minimumSize)
+            .contentShape(Rectangle())
             .foregroundStyle(accent ? Color.paper : Color.ink)
-            .background(accent ? Color.moss : Color(hex: "EFD9AD"))
-            .overlay(Rectangle().strokeBorder(Color.ink.opacity(0.22), lineWidth: 1.5))
-            .offset(y: configuration.isPressed ? 2 : 0)
+            .background(accent ? Color.moss : Color(hex: "EFD9AD"), in: shape)
+            .overlay(shape.strokeBorder(Color.ink.opacity(0.22), lineWidth: 1.5))
             .opacity(configuration.isPressed ? 0.8 : 1)
     }
 }
@@ -53,4 +56,30 @@ private struct FloatingPaper: ViewModifier {
 }
 extension View {
     func floatingPaper(radius: CGFloat) -> some View { modifier(FloatingPaper(radius: radius)) }
+}
+
+/// Keeps the panel's navigation and close button reachable while its contents scroll.
+struct PanelFrame<Title: View, Content: View>: View {
+    let close: () -> Void
+    @ViewBuilder var title: Title
+    @ViewBuilder var content: (ScrollViewProxy) -> Content
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 6) {
+                title
+                Button(action: close) {
+                    Image(systemName: "xmark").font(.system(size: 17, weight: .bold))
+                }.buttonStyle(CozyButtonStyle()).accessibilityLabel("Close panel")
+            }.padding(4)
+            Rectangle().fill(Color(hex: "D3BD94")).frame(height: 1)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    content(proxy)
+                        .padding(.horizontal, 12).padding(.vertical, 8)
+                        .id("panelTop")
+                }
+            }
+        }
+    }
 }

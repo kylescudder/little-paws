@@ -13,6 +13,36 @@ import XCTest
         attachment.lifetime = .keepAlways
         add(attachment)
     }
+    func testCafeMenuControlsAreEasyToTap() {
+        let app = launchFresh()
+        app.buttons["tabMenu"].tap()
+        let close = app.buttons["Close panel"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        screenshot("first-morning-menu-controls")
+
+        let controls = ["Main menu", "photoMode", "openCafe", "Skip tutorial", "Close panel",
+                        "Today's menu", "Recipe book", "All", "On the menu", "Coffee & cocoa",
+                        "tabMenu", "tabCats", "tabPantry", "tabDecorate", "tabJournal",
+                        "tabCalendar", "tabPlaces", "tabManager", "tabYour café"]
+        for name in controls {
+            let button = app.buttons[name]
+            XCTAssertTrue(button.isHittable, name)
+            let frame = button.frame
+            XCTAssertGreaterThanOrEqual(frame.width, 44, name)
+            XCTAssertGreaterThanOrEqual(frame.height, 44, name)
+        }
+        XCTAssertLessThan(app.scrollViews.firstMatch.frame.maxY, app.buttons["tabManager"].frame.minY)
+
+        // Tap the padding, away from the text or symbol.
+        let edge = CGVector(dx: 0.15, dy: 0.15)
+        app.buttons["On the menu"].coordinate(withNormalizedOffset: edge).tap()
+        XCTAssertTrue(app.buttons["On the menu"].isSelected)
+        app.buttons["Recipe book"].coordinate(withNormalizedOffset: edge).tap()
+        XCTAssertTrue(app.buttons["Recipe book"].isSelected)
+        close.coordinate(withNormalizedOffset: edge).tap()
+        XCTAssertFalse(close.exists)
+    }
+
     func testPreparationCustomizationAndPersistence() {
         let app=launchFresh()
         XCTAssertTrue(app.buttons["openCafe"].waitForExistence(timeout:10))

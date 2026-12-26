@@ -107,8 +107,7 @@ struct FirstDayCard: View {
             }
             Spacer(minLength: 0)
             Button("Skip", action: skip)
-                .font(.system(size: 12, weight: .bold, design: .rounded))
-                .frame(minWidth: 44, minHeight: 44)
+                .buttonStyle(CozyButtonStyle())
                 .accessibilityLabel("Skip tutorial")
         }
         .padding(10).floatingPaper(radius: 14)
