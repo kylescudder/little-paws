@@ -133,7 +133,7 @@ struct MenuPanel: View {
             }
             .accessibilityLabel(item.name)
             .tint(Color.moss).disabled(!preparing)
-            Text("Co-op margin \(item.price - recipe.localCost) each · Above \(recipe.fairLimit) some guests pass.")
+            Text("Co-op margin \(item.price - recipe.localCost) each · Prices above \(recipe.fairLimit) coins may reduce sales.")
                 .font(.system(size: 11, weight: .semibold, design: .rounded))
             Text(ingredientDescription(recipe)).font(.system(size: 10, design: .rounded)).foregroundStyle(Color.moss)
             TextField("Recipe name", text: $store.game.menu[index].name).textFieldStyle(.roundedBorder)

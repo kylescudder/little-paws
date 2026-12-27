@@ -31,6 +31,7 @@ import XCTest
         XCTAssertTrue(anything(app, containing: "Guests ask for it more often today").waitForExistence(timeout: 5))
         app.buttons["Lunch"].tap()
         XCTAssertTrue(app.staticTexts["Cheese toastie"].waitForExistence(timeout: 5))
+        XCTAssertTrue(anything(app, containing: "Prices above 21 coins may reduce sales.").exists)
         XCTAssertFalse(app.staticTexts["Cloud latte"].exists, "The chapter filter keeps a long menu short")
         capture("menu-lunch-chapter")
 
