@@ -24,12 +24,17 @@ import XCTest
             area.size.height = min(area.maxY, app.buttons["tabMenu"].frame.minY) - area.minY - 8
             return area
         }
+        // Each drag covers only the distance still missing: a fixed step can jump past the spot where both fit.
         for _ in 0..<12 where !clear().contains(effects.frame) || !clear().contains(music.frame) {
-            let downward = effects.frame.maxY > clear().maxY
-            panel.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: downward ? 0.6 : 0.3))
-                .press(forDuration: 0.1, thenDragTo: panel.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: downward ? 0.2 : 0.7)),
-                       withVelocity: .slow, thenHoldForDuration: 0.3)
+            let area = clear()
+            let below = effects.frame.maxY - area.maxY
+            let distance = below > 0 ? -(below + 12) : area.minY - music.frame.minY + 12
+            let reach = min(max(distance, -area.height * 0.6), area.height * 0.6)
+            let start = panel.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: reach < 0 ? 0.8 : 0.15))
+            start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: reach)),
+                        withVelocity: .slow, thenHoldForDuration: 0.3)
         }
+        XCTAssertTrue(clear().contains(music.frame) && clear().contains(effects.frame), "Every sound level fits in the panel at once")
         return music
     }
 

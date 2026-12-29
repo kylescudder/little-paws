@@ -68,8 +68,7 @@ private struct CafeView: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let panelWidth = min(320, geometry.size.width * 0.46)
-            let panelHeight = max(140, geometry.size.height - 122)
+            let panelWidth = min(370, geometry.size.width * 0.49)
             ZStack(alignment: .topLeading) {
                 CafeScene(store: store, camera: $camera) { interaction in
                     if photoMode { photoControls.toggle(); return }
@@ -89,45 +88,47 @@ private struct CafeView: View {
                         height: geometry.size.height + geometry.safeAreaInsets.top + geometry.safeAreaInsets.bottom),
                         outside: $photoOutside, showControls: $photoControls, exit: leavePhotoMode)
                 } else {
-                    VStack(spacing: 8) {
-                        if store.game.phase != .review {
-                            header
-                            CelebrationBanner(store: store) { panel = .calendar }.frame(maxWidth: .infinity, alignment: .leading)
+                    VStack(spacing: 6) {
+                        if store.game.phase != .review { header }
+                        VStack(spacing: 8) {
+                            if store.game.phase != .review {
+                                CelebrationBanner(store: store) { panel = .calendar }.frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            Spacer(minLength: 0)
+                            if let tutorialTip {
+                                FirstDayCard(tip: tutorialTip, skip: store.skipTutorial)
+                                    .frame(width: min(340, geometry.size.width - panelWidth - 36))
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            if panel == nil && !isDecorating, let event = store.game.event {
+                                Button {
+                                    if let id = event.neighbourID { scrapbook = Neighbour(rawValue: id) }
+                                    store.game.resolveEvent()
+                                    store.save()
+                                } label: {
+                                    Label(event.action, systemImage: "heart.fill")
+                                }.buttonStyle(CozyButtonStyle()).floatingPaper(radius: 10)
+                            }
                         }
-                        Spacer(minLength: 0)
-                        if let tutorialTip {
-                            FirstDayCard(tip: tutorialTip, skip: store.skipTutorial)
-                                .frame(width: min(340, geometry.size.width - panelWidth - 36))
-                                .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .overlay(alignment: .trailing) {
+                            if let panel {
+                                managementPanel(panel)
+                                    .frame(width: panelWidth)
+                                    .floatingPaper(radius: 12)
+                            }
                         }
-                        if panel == nil && !isDecorating, let event = store.game.event {
-                            Button {
-                                if let id = event.neighbourID { scrapbook = Neighbour(rawValue: id) }
-                                store.game.resolveEvent()
-                                store.save()
-                            } label: {
-                                Label(event.action, systemImage: "heart.fill")
-                            }.buttonStyle(CozyButtonStyle()).floatingPaper(radius: 10)
+                        .overlay(alignment: .topLeading) {
+                            if camera != CafeCamera() {
+                                Button { camera = CafeCamera() } label: {
+                                    Image(systemName: "viewfinder").font(.system(size: 18, weight: .semibold))
+                                }.buttonStyle(CozyButtonStyle())
+                                    .accessibilityLabel("Reset café view")
+                            }
                         }
                         if isDecorating { placementDock }
                         else { footer }
                     }.padding(.horizontal, 12).padding(.vertical, 8)
-
-                    if let panel {
-                        managementPanel(panel)
-                            .frame(width: panelWidth, height: panelHeight)
-                            .floatingPaper(radius: 12)
-                            .position(x: geometry.size.width - panelWidth / 2 - 12, y: 62 + panelHeight / 2)
-                    }
-
-                    if camera != CafeCamera() {
-                        Button { camera = CafeCamera() } label: {
-                            Image(systemName: "viewfinder").frame(width: 42, height: 42)
-                        }.buttonStyle(.plain).floatingPaper(radius: 12)
-                            .accessibilityLabel("Reset café view")
-                            .position(x: 34, y: 84)
-                    }
-
                 }
                 if let message = store.message {
                     HStack(spacing: 12) {
@@ -183,27 +184,22 @@ private struct CafeView: View {
     }
 
     private var header: some View {
-        HStack(alignment: .top, spacing: 8) {
-            HStack(spacing: 4) {
+        HStack(spacing: 8) {
+            HStack(spacing: 8) {
                 Button(action: returnToMenu) {
-                    Image(systemName: "line.3.horizontal")
-                        .font(.system(size: 20, weight: .bold)).foregroundStyle(Color.moss)
-                        .frame(width: 44, height: 44).contentShape(Rectangle())
-                }.buttonStyle(.plain).accessibilityLabel("Main menu")
+                    Image(systemName: "line.3.horizontal").font(.system(size: 18, weight: .bold))
+                }.buttonStyle(CozyButtonStyle()).accessibilityLabel("Main menu")
                 VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        Text(store.game.cafeName).font(.system(size: 19, weight: .bold, design: .serif)).lineLimit(1)
-                        Button(action: enterPhotoMode) {
-                            Image(systemName: "camera").font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.moss)
-                                .frame(width: 30, height: 28).contentShape(Rectangle())
-                        }.buttonStyle(.plain).accessibilityLabel("Photo mode").accessibilityIdentifier("photoMode")
-                    }
+                    Text(store.game.cafeName).font(.system(size: 19, weight: .bold, design: .serif)).lineLimit(1)
                     HStack(spacing: 8) {
                         Text("\(store.game.seats) comfy seats")
                         Text("\(store.game.staff.count) helping paws")
-                    }.font(.system(size: 9, design: .rounded)).foregroundStyle(Color.moss)
+                    }.font(.system(size: 10, design: .rounded)).foregroundStyle(Color.moss)
                 }
-            }.padding(.trailing, 12).padding(.vertical, 2).floatingPaper(radius: 12)
+                Button(action: enterPhotoMode) {
+                    Image(systemName: "camera").font(.system(size: 18, weight: .semibold))
+                }.buttonStyle(CozyButtonStyle()).accessibilityLabel("Photo mode").accessibilityIdentifier("photoMode")
+            }.padding(4).floatingPaper(radius: 14)
             Spacer(minLength: 6)
             Label(store.sandbox ? "∞ Sandbox" : "\(store.game.coins)", systemImage: "circle.fill")
                 .font(.system(size: 14, weight: .bold, design: .rounded))
@@ -220,13 +216,13 @@ private struct CafeView: View {
             }.padding(.horizontal, 11).frame(height: 44).floatingPaper(radius: 12)
             if store.game.phase == .service {
                 Button(action: store.toggleServicePause) {
-                    Image(systemName: store.paused ? "play.fill" : "pause.fill").frame(width: 18)
-                }.buttonStyle(CozyButtonStyle()).clipShape(RoundedRectangle(cornerRadius: 10))
+                    Image(systemName: store.paused ? "play.fill" : "pause.fill").font(.system(size: 17, weight: .bold))
+                }.buttonStyle(CozyButtonStyle())
                     .shadow(color: Color.ink.opacity(0.2), radius: 3, y: 2)
                     .accessibilityLabel(store.paused ? "Resume service" : "Pause service")
                     .tutorialHighlight(tutorialTip?.target == .pause || tutorialTip?.target == .resume)
                 Button("\(store.speed)×", action: store.cycleServiceSpeed)
-                    .buttonStyle(CozyButtonStyle()).clipShape(RoundedRectangle(cornerRadius: 10))
+                    .buttonStyle(CozyButtonStyle())
                     .shadow(color: Color.ink.opacity(0.2), radius: 3, y: 2)
                     .accessibilityLabel("Service speed \(store.speed) times")
                     .tutorialHighlight(tutorialTip?.target == .speed)
@@ -236,16 +232,16 @@ private struct CafeView: View {
                     store.stopDecorating()
                     store.open()
                 } label: { Label("Open café", systemImage: "sun.max") }
-                    .buttonStyle(CozyButtonStyle(accent: true)).clipShape(RoundedRectangle(cornerRadius: 10))
+                    .buttonStyle(CozyButtonStyle(accent: true))
                     .shadow(color: Color.ink.opacity(0.2), radius: 3, y: 2)
                     .accessibilityIdentifier("openCafe")
                     .tutorialHighlight(tutorialTip?.target == .open)
             }
-        }.frame(height: 46)
+        }
     }
 
     private var footer: some View {
-        HStack(spacing: 3) {
+        HStack(spacing: 4) {
             ForEach(GamePanel.allCases) { item in
                 Button {
                     panel = panel == item ? nil : item
@@ -253,14 +249,15 @@ private struct CafeView: View {
                 } label: {
                     VStack(spacing: 4) {
                         Image(systemName: item.icon).font(.system(size: 18))
-                        Text(item.rawValue).font(.system(size: 9, weight: .semibold, design: .rounded))
-                    }.frame(width: 56, height: 46)
+                        Text(item.rawValue).font(.system(size: 11, weight: .semibold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.85)
+                    }.frame(minWidth: CozyButtonStyle.minimumSize, maxWidth: 68, minHeight: 48)
+                        .contentShape(Rectangle())
                         .foregroundStyle(panel == item ? Color.paper : Color.ink)
                         .background(panel == item ? Color.moss : Color.clear, in: RoundedRectangle(cornerRadius: 10))
                 }.buttonStyle(.plain).accessibilityIdentifier("tab\(item.rawValue)")
                     .tutorialHighlight(tutorialTip?.target == .panel(item))
             }
-        }.padding(5).floatingPaper(radius: 16)
+        }.padding(4).floatingPaper(radius: 14)
             .frame(maxWidth: .infinity)
     }
 
@@ -302,34 +299,34 @@ private struct CafeView: View {
                 .buttonStyle(CozyButtonStyle(accent: true)).accessibilityIdentifier("finishDecorating")
         }.padding(7).floatingPaper(radius: 14).frame(maxWidth: dockTarget == nil ? 560 : 860)
     }
+    private func closePanel() {
+        panel = nil
+        store.stopDecorating()
+    }
+
     @ViewBuilder private func managementPanel(_ panel: GamePanel) -> some View {
-        VStack(spacing:0) {
-            HStack {
-                Text(panel == .team ? "The little team" : panel.rawValue).font(.system(size:19,weight:.bold,design:.serif))
-                Spacer()
-                Button { self.panel = nil; store.stopDecorating() } label: { Image(systemName:"xmark").frame(width:32,height:36) }.buttonStyle(.plain).accessibilityLabel("Close panel")
-            }.padding(.horizontal,12)
-            Rectangle().fill(Color(hex:"D3BD94")).frame(height:1)
-            ScrollViewReader { proxy in
-                ScrollView {
-                    Color.clear.frame(height: 0).id("panelTop")
-                    Group {
-                        switch panel {
-                        case .menu: MenuPanel(store:store)
-                        case .team: StaffPanel(store:store)
-                        case .pantry: PantryPanel(store:store)
-                        case .decorate: DecorPanel(store:store) { proxy.scrollTo("panelTop", anchor: .top) }
-                        case .journal: JournalPanel(store:store) { scrapbook = $0 }
-                        case .calendar: CalendarPanel(store:store)
-                        case .manager: ManagerPanel(store:store)
-                        case .places: PlacesPanel(store:store) { villageOpen = true }
-                        case .settings: CafeSettingsPanel(store:store)
-                        }
-                    }.padding(12)
-                }
-            }
+        switch panel {
+        case .menu: MenuPanel(store: store, close: closePanel)
+        case .team: StaffPanel(store: store, close: closePanel)
+        case .pantry: titledPanel(panel) { _ in PantryPanel(store: store) }
+        case .decorate: titledPanel(panel) { proxy in
+            DecorPanel(store: store) { proxy.scrollTo("panelTop", anchor: .top) }
+        }
+        case .journal: titledPanel(panel) { _ in JournalPanel(store: store) { scrapbook = $0 } }
+        case .calendar: titledPanel(panel) { _ in CalendarPanel(store: store) }
+        case .manager: titledPanel(panel) { _ in ManagerPanel(store: store) }
+        case .places: titledPanel(panel) { _ in PlacesPanel(store: store) { villageOpen = true } }
+        case .settings: titledPanel(panel) { _ in CafeSettingsPanel(store: store) }
         }
     }
+
+    private func titledPanel<Content: View>(_ panel: GamePanel, @ViewBuilder content: @escaping (ScrollViewProxy) -> Content) -> some View {
+        PanelFrame(close: closePanel) {
+            Text(panel.rawValue).font(.system(size: 19, weight: .bold, design: .serif))
+                .padding(.leading, 8).frame(maxWidth: .infinity, alignment: .leading)
+        } content: { proxy in content(proxy) }
+    }
+
     private var reportOverlay: some View {
         ZStack {
             Color.ink.opacity(0.45).ignoresSafeArea()

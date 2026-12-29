@@ -2,24 +2,26 @@ import SwiftUI
 
 struct StaffPanel: View {
     @Bindable var store: GameStore
+    let close: () -> Void
     @State private var spendingTime = false
+
     var body: some View {
-        VStack(alignment:.leading,spacing:12) {
-            HStack {
-                Text("The welcome book").font(.system(size:18,weight:.bold,design:.serif))
-                    .lineLimit(1).minimumScaleFactor(0.8)
-                Spacer(minLength: 0)
-                if store.game.phase == .preparation, !store.game.staff.isEmpty {
-                    Button { spendingTime = true } label: {
-                        Label("Time together", systemImage: "heart.fill")
-                            .font(.system(size: 12, weight: .bold, design: .rounded))
-                            .foregroundStyle(Color.paper).padding(7).background(Color.moss, in: Capsule())
-                            .frame(height: 42).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain).accessibilityIdentifier("cat-time")
-                    .fullScreenCover(isPresented: $spendingTime) { CatTimeView(store: store) }
+        PanelFrame(close: close) {
+            Text("The welcome book").font(.system(size: 18, weight: .bold, design: .serif))
+                .lineLimit(1).minimumScaleFactor(0.75).padding(.leading, 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if store.game.phase == .preparation, !store.game.staff.isEmpty {
+                Button { spendingTime = true } label: {
+                    Label("Time together", systemImage: "heart.fill")
                 }
-            }.frame(height: 22)
+                .buttonStyle(CozyButtonStyle(accent: true)).accessibilityIdentifier("cat-time")
+                .fullScreenCover(isPresented: $spendingTime) { CatTimeView(store: store) }
+            }
+        } content: { _ in team }
+    }
+
+    private var team: some View {
+        VStack(alignment:.leading,spacing:12) {
             LazyVGrid(columns:Array(repeating:GridItem(.flexible(),spacing:6),count:4),spacing:8) {
                 ForEach(Array(CatStaff.candidates.enumerated()),id:\.element.id) { index, cat in
                     let welcomed = store.neighborhood.welcomedCatIDs.contains(cat.id)
@@ -29,7 +31,7 @@ struct StaffPanel: View {
                         Text("\(index+1) · \(cat.name)").font(.system(size:10,weight:.bold,design:.rounded))
                         Image(systemName:welcomed ? "heart.fill" : ready ? "pawprint.fill" : "lock.fill")
                             .font(.system(size:8)).foregroundStyle(Color.moss)
-                    }.frame(maxWidth:.infinity).padding(.vertical,4).background(Color(hex:"E8DDBB"))
+                    }.frame(maxWidth:.infinity).padding(.vertical,2).background(Color(hex:"E8DDBB"))
                         .accessibilityElement(children:.ignore)
                         .accessibilityLabel("\(index+1). \(cat.name), \(cat.appearance?.description ?? "a little cat"), \(welcomed ? "welcomed" : ready ? "ready to welcome" : "not yet welcomed")")
                         .accessibilityIdentifier("roster-\(cat.id)")
