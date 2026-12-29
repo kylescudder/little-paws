@@ -89,9 +89,10 @@ struct DishPortrait: View {
     var locked = false
     var body: some View {
         Canvas { context, size in
-            let unit = floor(min(size.width / 20, size.height / 18) * 2) / 2
+            let width = Double(size.width), height = Double(size.height)
+            let unit = floor(min(width / 20, height / 18) * 2) / 2
             let painter = PixelPainter(context: context)
-            painter.dish(recipe, x: (size.width - 20 * unit) / 2, y: (size.height - 18 * unit) / 2, unit: unit, locked: locked)
+            painter.dish(recipe, x: (width - 20 * unit) / 2, y: (height - 18 * unit) / 2, unit: unit, locked: locked)
         }
         .accessibilityHidden(true)
     }

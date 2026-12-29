@@ -4,7 +4,7 @@ extension PixelPainter {
     func service(_ frame: ServiceFrame) {
         for worker in frame.staff {
             let cat = worker.cat
-            let x = worker.point.x.rounded(), y = worker.point.y.rounded()
+            let x = Double(worker.point.x.rounded()), y = Double(worker.point.y.rounded())
             let step = frame.beat % 2
             let walking = worker.job == .carrying || worker.job == .returning
             let lift = worker.job == .stretching ? 2.0 : 0
@@ -70,7 +70,7 @@ extension PixelPainter {
         let id = (visit.batch.tick / 8 + visit.index) % 4
         let coat = ["B79277","F4D9AD","AA9DAA","DF9A67"][id]
         let dark = "5B4036", white = "FFF1D8"
-        let x = guest.point.x.rounded(), y = guest.point.y.rounded()
+        let x = Double(guest.point.x.rounded()), y = Double(guest.point.y.rounded())
         let walking = guest.stage == .entering || guest.stage == .leaving
         let bounce = Double((beat / 2) % 2)
         let lean = visit.paired && !walking ? (visit.companion ? -1.0 : 1.0) : 0

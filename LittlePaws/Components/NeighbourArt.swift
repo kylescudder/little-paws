@@ -5,8 +5,9 @@ struct NeighbourPortrait: View {
 
     var body: some View {
         Canvas { context, size in
-            let unit = min(size.width, size.height) / 28
-            PixelPainter(context: context).neighbour(guest, size.width / 2, size.height / 2, scale: unit)
+            let width = Double(size.width), height = Double(size.height)
+            let unit = min(width, height) / 28
+            PixelPainter(context: context).neighbour(guest, width / 2, height / 2, scale: unit)
         }.accessibilityHidden(true)
     }
 }

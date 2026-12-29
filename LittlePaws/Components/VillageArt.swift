@@ -90,7 +90,7 @@ extension PixelPainter {
     }
 
     fileprivate func villageCafe(_ f: CGRect, sign: String?, open: Bool) {
-        let x = f.minX, y = f.minY
+        let x = Double(f.minX), y = Double(f.minY)
         rect(x + 2, y + 40, 48, 3, "8B7660")
         if open {
             rect(x, y + 10, 50, 32, "E9D3B0"); rect(x - 2, y + 4, 54, 8, sign.map { $0 } ?? "7F9275")
@@ -105,7 +105,7 @@ extension PixelPainter {
     }
 
     fileprivate func villageLibrary(_ f: CGRect, restored: Bool) {
-        let x = f.minX, y = f.minY
+        let x = Double(f.minX), y = Double(f.minY)
         let wall = restored ? "D8C3A0" : "B3A794", roof = restored ? "817690" : "8C8378"
         rect(x + 2, y + 46, 60, 3, "8B7660")
         rect(x + 4, y + 16, 56, 32, wall)
@@ -128,7 +128,7 @@ extension PixelPainter {
     }
 
     fileprivate func villageGarden(_ f: CGRect, restored: Bool, season: CafeSeason) {
-        let x = f.minX, y = f.minY
+        let x = Double(f.minX), y = Double(f.minY)
         rect(x, y + 8, 70, 44, restored ? "8A6A4C" : "9A8F64")
         for i in stride(from: 0.0, to: 70, by: 6) {
             let broken = !restored && Int(i) % 18 == 0
@@ -159,7 +159,7 @@ extension PixelPainter {
     }
 
     fileprivate func villagePark(_ f: CGRect, restored: Bool, season: CafeSeason) {
-        let x = f.minX, y = f.minY
+        let x = Double(f.minX), y = Double(f.minY)
         rect(x + 22, y + 18, 50, 28, "5F8EA6"); rect(x + 18, y + 22, 58, 20, "5F8EA6")
         rect(x + 26, y + 22, 14, 2, "8DB8CC")
         // The path ends at the water until the bridge goes in.
@@ -182,7 +182,7 @@ extension PixelPainter {
     }
 
     fileprivate func villageSquare(_ f: CGRect, restored: Bool) {
-        let x = f.minX, y = f.minY
+        let x = Double(f.minX), y = Double(f.minY)
         rect(x, y + 10, 108, 46, restored ? "D9C9A8" : "B9AE98")
         for i in 0..<18 { rect(x + Double((i * 23) % 104), y + 12 + Double((i * 13) % 42), 4, 2, restored ? "C7B48F" : "A69C88") }
         // Bell tower.

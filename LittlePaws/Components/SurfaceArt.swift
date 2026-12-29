@@ -10,7 +10,7 @@ extension PixelPainter {
         ctx.clip(to: Path(bounds))
         let p = PixelPainter(context: ctx)
         let a = finish.palette.color(0), b = finish.palette.color(1)
-        let ox = bounds.minX, oy = bounds.minY
+        let ox = Double(bounds.minX), oy = Double(bounds.minY)
         let cols = Int((bounds.width / 44).rounded(.up)), rows = Int((bounds.height / 31).rounded(.up))
         switch finish.pattern.id {
         case "planks":
@@ -178,7 +178,7 @@ struct SurfaceSwatch: View {
     var body: some View {
         Canvas { context, size in
             var ctx = context
-            let w: Double = kind == .floor ? 88 : 66, h: Double = kind == .floor ? 62 : 54
+            let w: CGFloat = kind == .floor ? 88 : 66, h: CGFloat = kind == .floor ? 62 : 54
             let scale = max(size.width / w, size.height / h)
             ctx.scaleBy(x: scale, y: scale)
             let painter = PixelPainter(context: ctx)
