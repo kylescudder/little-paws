@@ -201,7 +201,9 @@ private struct CafeView: View {
                 }.buttonStyle(CozyButtonStyle()).accessibilityLabel("Photo mode").accessibilityIdentifier("photoMode")
             }.padding(4).floatingPaper(radius: 14)
             Spacer(minLength: 6)
-            Label(store.sandbox ? "∞ Sandbox" : "\(store.game.coins)", systemImage: "circle.fill")
+            // The coin is decoration. iOS 26 otherwise reads it out as "Circle" before the balance.
+            Label { Text(store.sandbox ? "∞ Sandbox" : "\(store.game.coins)") }
+                icon: { Image(systemName: "circle.fill").accessibilityHidden(true) }
                 .font(.system(size: 14, weight: .bold, design: .rounded))
                 .foregroundStyle(Color(hex: "99733E"))
                 .padding(.horizontal, 11).frame(height: 44).floatingPaper(radius: 12)
