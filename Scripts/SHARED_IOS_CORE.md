@@ -158,7 +158,8 @@ The shared files read app-specific values from these places only:
   `OTHER_SWIFT_FLAGS: $(inherited) -module-alias AppUnderTest=<App>` in
   `project.yml`, so `Shared*Tests.swift` never name an app.
 - **CI.** `ios-build.yml` runs the shared checks, an unsigned simulator build
-  and the unit tests on any available iPhone simulator. `ios-testflight.yml`
+  and the unit tests on an iPhone 18 Pro simulator on iOS 27.2, or any
+  available iPhone if the runner lacks one. `ios-testflight.yml`
   archives `main` with manual signing, verifies the release endpoints and the
   archived configuration, and uploads to TestFlight.
 
