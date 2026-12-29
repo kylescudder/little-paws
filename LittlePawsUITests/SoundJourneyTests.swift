@@ -63,7 +63,8 @@ import XCTest
         capture("01-sound-defaults-rainy-morning")
 
         // Each control is independent: silence the music, soften the effects, leave the room alone.
-        music.adjust(toNormalizedSliderPosition: 0)
+        // adjust only aims for a position; on a slow simulator the drag can end early, so let it finish the job.
+        for _ in 0..<3 where music.value as? String != "0%" { music.adjust(toNormalizedSliderPosition: 0) }
         effects.adjust(toNormalizedSliderPosition: 0.3)
         let softened = effects.value as? String
         XCTAssertNotEqual(softened, "70%")
