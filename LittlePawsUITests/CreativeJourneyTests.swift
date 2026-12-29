@@ -24,12 +24,6 @@ import XCTest
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 24) + name)
         app.buttons["Close panel"].tap()
     }
-    private func scrollTo(_ element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<14 {
-            if element.isHittable { return }
-            app.scrollViews.firstMatch.swipeUp(velocity: .slow)
-        }
-    }
     private func relaunch(_ app: XCUIApplication) {
         app.terminate()
         app.launchArguments = ["-ui-testing", "-season-summer", "-weather-clear"]
@@ -161,7 +155,7 @@ import XCTest
         app.buttons["Sage façade"].tap()
         app.buttons["Scalloped awning"].tap()
         let roses = app.buttons["Left bed Roses"]
-        scrollTo(roses, in: app)
+        app.bringIntoPanel(roses)
         roses.tap()
         XCTAssertTrue((street.value as? String ?? "").contains("Sage façade, berry scalloped awning"))
         XCTAssertTrue((street.value as? String ?? "").contains("roses and ferns beds"))
@@ -170,7 +164,7 @@ import XCTest
 
         app.buttons["Layouts"].tap()
         let garden = app.buttons["Use Garden tearoom"]
-        scrollTo(garden, in: app)
+        app.bringIntoPanel(garden)
         garden.tap()
         let confirm = app.alerts["Use Garden tearoom?"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
@@ -186,7 +180,7 @@ import XCTest
         XCTAssertTrue(app.otherElements["cafeFloor"].label.contains("9 decorations"))
 
         let field = app.textFields["layoutName"]
-        scrollTo(field, in: app)
+        app.bringIntoPanel(field)
         field.tap()
         field.typeText("Sunny\n")
         app.buttons["saveLayout"].tap()

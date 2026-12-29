@@ -201,11 +201,14 @@ private struct CafeView: View {
                 }.buttonStyle(CozyButtonStyle()).accessibilityLabel("Photo mode").accessibilityIdentifier("photoMode")
             }.padding(4).floatingPaper(radius: 14)
             Spacer(minLength: 6)
-            Label(store.sandbox ? "∞ Sandbox" : "\(store.game.coins)", systemImage: "circle.fill")
+            // Not a Label: iOS 26 gives its icon the identifier too and reads it out as "Circle", even when hidden.
+            HStack {
+                Image(systemName: "circle.fill").accessibilityHidden(true)
+                Text(store.sandbox ? "∞ Sandbox" : "\(store.game.coins)").accessibilityIdentifier("coins")
+            }
                 .font(.system(size: 14, weight: .bold, design: .rounded))
                 .foregroundStyle(Color(hex: "99733E"))
                 .padding(.horizontal, 11).frame(height: 44).floatingPaper(radius: 12)
-                .accessibilityIdentifier("coins")
             VStack(alignment: .leading, spacing: 3) {
                 Text("Day \(store.game.day) · \(store.game.phase == .preparation ? (store.game.lowStock ? "Check Pantry" : "A fresh start") : store.game.clock)")
                     .font(.system(size: 11, weight: .bold, design: .rounded))

@@ -153,4 +153,24 @@ extension XCUIApplication {
         launch()
         buttons["enterCafe"].tap()
     }
+
+    /// Scrolls the open panel until all of `element` shows. A flick can carry a short panel past the
+    /// control, and a sliver still counts as hittable, so the tap lands on its neighbour. Drag only
+    /// the distance needed instead.
+    func bringIntoPanel(_ element: XCUIElement) {
+        let panel = scrollViews.firstMatch
+        for _ in 0..<14 {
+            let visible = panel.frame
+            let limit = visible.height * 0.6
+            var distance = -limit
+            if element.exists {
+                let frame = element.frame
+                if frame.minY >= visible.minY && frame.maxY <= visible.maxY { return }
+                distance = min(max(visible.midY - frame.midY, -limit), limit)
+            }
+            let start = panel.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: distance < 0 ? 0.8 : 0.2))
+            start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: distance)),
+                        withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
+    }
 }

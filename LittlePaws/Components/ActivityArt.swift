@@ -144,7 +144,7 @@ extension PixelPainter {
         }
         for (i, place) in group.places.enumerated() {
             let point = layout.anchor(column: place.column, row: place.row)
-            let x = point.x, y = point.y
+            let x = Double(point.x), y = Double(point.y)
             let fur = i == 0 ? "DCA169" : "AB9BAE"
             if let step = walks[place.id] {
                 cat(step.x-10,step.y-21,color:fur,accessory:"None",step:beat,scale:0.8)

@@ -90,9 +90,8 @@ import XCTest
         app.buttons["manager-train-ollie"].tap()
         app.buttons["promote-ollie"].tap()
         let forecast = app.switches["managerForecast"].firstMatch
-        // A tap that also scrolls the switch into view can land before the
-        // panel settles. Bring it on screen first, then check the policy UI.
-        if !forecast.isHittable { app.scrollViews.firstMatch.swipeUp() }
+        XCTAssertTrue(forecast.waitForExistence(timeout: 5))
+        app.bringIntoPanel(forecast)
         guard forecast.wait(for: \.isHittable, toEqual: true, timeout: 5) else {
             return XCTFail("Forecast switch was not reachable after promotion")
         }
@@ -105,6 +104,7 @@ import XCTest
         // 900 − 24 notice − 45 lesson − 60 promotion = 771. The forecast order,
         // which counts regulars and pairings, costs 18 and isn't repeated.
         let checklist = app.buttons["managerChecklist"]
+        app.bringIntoPanel(checklist)
         checklist.tap()
         XCTAssertTrue(app.staticTexts["753"].waitForExistence(timeout: 5))
         checklist.tap()

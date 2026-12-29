@@ -73,10 +73,7 @@ import XCTest
         app.buttons["tabDecorate"].tap()
         app.buttons["Floor"].tap()
         let floorButton=app.buttons["Use Sage & cream checkerboard floor"]
-        for _ in 0..<8 {
-            if floorButton.isHittable { break }
-            app.scrollViews.firstMatch.swipeUp(velocity: .slow)
-        }
+        app.bringIntoPanel(floorButton)
         floorButton.tap()
         XCTAssertEqual(floorButton.value as? String,"Selected")
         screenshot("sage-floor-applied")
@@ -91,10 +88,7 @@ import XCTest
         XCTAssertTrue(app.otherElements.matching(NSPredicate(format:"label CONTAINS '9 decorations'")).firstMatch.exists)
         screenshot("furniture-and-name-restored")
         app.buttons["Floor"].tap()
-        for _ in 0..<8 {
-            if floorButton.isHittable { break }
-            app.scrollViews.firstMatch.swipeUp(velocity: .slow)
-        }
+        app.bringIntoPanel(floorButton)
         XCTAssertEqual(floorButton.value as? String,"Selected")
         screenshot("floor-restored-after-relaunch")
     }
@@ -135,10 +129,7 @@ import XCTest
         screenshot("pantry-after-delivery")
         app.buttons["tabCats"].tap()
         let welcome=app.buttons["welcome-eddie"]
-        for _ in 0..<8 {
-            if welcome.isHittable { break }
-            app.scrollViews.firstMatch.swipeUp()
-        }
+        app.bringIntoPanel(welcome)
         XCTAssertTrue(welcome.waitForExistence(timeout:5))
         welcome.tap()
         screenshot("new-cat-welcomed")
@@ -155,10 +146,7 @@ import XCTest
         }
         screenshot("all-eight-photo-inspired-cats")
         let eddie=app.buttons["welcome-eddie"]
-        for _ in 0..<12 {
-            if eddie.isHittable { break }
-            app.scrollViews.firstMatch.swipeUp()
-        }
+        app.bringIntoPanel(eddie)
         XCTAssertTrue(eddie.exists)
         XCTAssertFalse(eddie.isEnabled)
         XCTAssertFalse(app.buttons["welcome-echo"].isEnabled)
@@ -167,10 +155,7 @@ import XCTest
         app.launchArguments=["-ui-testing","-staff-unlock-fixture"]
         app.launchIntoCafe()
         app.buttons["tabCats"].tap()
-        for _ in 0..<12 {
-            if eddie.isHittable { break }
-            app.scrollViews.firstMatch.swipeUp()
-        }
+        app.bringIntoPanel(eddie)
         XCTAssertTrue(eddie.isEnabled)
         XCTAssertFalse(app.buttons["welcome-echo"].isEnabled)
         eddie.tap()

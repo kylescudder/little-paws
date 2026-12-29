@@ -22,7 +22,7 @@ import XCTest
         capture("activity-ideas")
         piano.tap()
         let buy = app.buttons["Buy Upright piano"]
-        for _ in 0..<6 where !buy.isHittable { app.scrollViews.firstMatch.swipeUp(velocity: .slow) }
+        app.bringIntoPanel(buy)
         buy.tap()
         XCTAssertTrue(app.staticTexts["Placing Upright piano"].waitForExistence(timeout: 5))
         let frame = floor.frame
@@ -76,10 +76,10 @@ import XCTest
         app.buttons["tabDecorate"].tap()
         app.buttons["Ideas"].tap()
         let garden = app.buttons["idea-garden-table"]
-        for _ in 0..<10 where !garden.isHittable { app.scrollViews.firstMatch.swipeUp(velocity: .slow) }
+        app.bringIntoPanel(garden)
         garden.tap()
         let buy = app.buttons["Buy Garden table"]
-        for _ in 0..<6 where !buy.isHittable { app.scrollViews.firstMatch.swipeUp(velocity: .slow) }
+        app.bringIntoPanel(buy)
         buy.tap()
         XCTAssertTrue(app.staticTexts["Placing Garden table"].waitForExistence(timeout: 5))
         capture("garden-preview")
