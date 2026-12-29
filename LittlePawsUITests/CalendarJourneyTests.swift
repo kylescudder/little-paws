@@ -56,7 +56,7 @@ import XCTest
         XCTAssertTrue(story.label.contains("Keepsake: Bunting"), story.label)
         capture("05-christmas-keepsake-story")
         let next = app.buttons["nextDay"]
-        if !next.isHittable { app.scrollViews.firstMatch.swipeUp() }
+        app.bringIntoPanel(next)
         next.tap()
         XCTAssertFalse(app.buttons["bookingStatus"].waitForExistence(timeout: 2))
 

@@ -79,19 +79,6 @@ import XCTest
 }
 
 @MainActor final class ManagerForecastJourneyTests: XCTestCase {
-    /// A tap that also has to scroll can land before the panel settles, and a flick can carry a short
-    /// panel past the control. Drag only the distance needed until all of it shows.
-    private func bringIntoPanel(_ element: XCUIElement, _ app: XCUIApplication) {
-        let panel = app.scrollViews.firstMatch
-        for _ in 0..<6 where !panel.frame.contains(element.frame) {
-            let limit = panel.frame.height * 0.6
-            let distance = min(max(panel.frame.midY - element.frame.midY, -limit), limit)
-            let start = panel.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: distance < 0 ? 0.8 : 0.2))
-            start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: distance)),
-                        withVelocity: .slow, thenHoldForDuration: 0.3)
-        }
-    }
-
     func testDelegateLocalOrdersForTodaysNotice() {
         let app = XCUIApplication()
         app.launchArguments = ["-ui-testing", "-reset-ui-test-save"]
@@ -104,7 +91,7 @@ import XCTest
         app.buttons["promote-ollie"].tap()
         let forecast = app.switches["managerForecast"].firstMatch
         XCTAssertTrue(forecast.waitForExistence(timeout: 5))
-        bringIntoPanel(forecast, app)
+        app.bringIntoPanel(forecast)
         guard forecast.wait(for: \.isHittable, toEqual: true, timeout: 5) else {
             return XCTFail("Forecast switch was not reachable after promotion")
         }
@@ -117,7 +104,7 @@ import XCTest
         // 900 − 24 notice − 45 lesson − 60 promotion = 771. The forecast order,
         // which counts regulars and pairings, costs 18 and isn't repeated.
         let checklist = app.buttons["managerChecklist"]
-        bringIntoPanel(checklist, app)
+        app.bringIntoPanel(checklist)
         checklist.tap()
         XCTAssertTrue(app.staticTexts["753"].waitForExistence(timeout: 5))
         checklist.tap()

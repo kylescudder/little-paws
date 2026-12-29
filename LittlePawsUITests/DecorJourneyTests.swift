@@ -15,12 +15,6 @@ import XCTest
         let x=30+Double(column)*44+22, y=100+Double(row)*31+15
         floor.coordinate(withNormalizedOffset:.zero).withOffset(CGVector(dx:(frame.width-500*scale)/2+x*scale,dy:(frame.height-310*scale)/2+y*scale)).tap()
     }
-    private func scrollTo(_ element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<12 {
-            if element.isHittable { return }
-            app.scrollViews.firstMatch.swipeUp(velocity: .slow)
-        }
-    }
     func testChooseStylesRestylePiecesAndRepaintTheRoom() {
         let app=XCUIApplication()
         app.launchArguments=["-ui-testing","-reset-ui-test-save","-season-autumn","-weather-clear"]
@@ -34,13 +28,13 @@ import XCTest
         app.buttons["Customise Armchair"].tap()
         app.buttons["Wingback upholstery"].tap()
         let emerald=app.buttons["Emerald fabric"]
-        scrollTo(emerald, in: app)
+        app.bringIntoPanel(emerald)
         emerald.tap()
         XCTAssertEqual(app.staticTexts["chosenLook"].label,"Wingback · Emerald")
         XCTAssertEqual(app.buttons["Emerald fabric"].value as? String,"Selected")
         capture("armchair-styles-and-fabrics")
         let buy=app.buttons["Buy Armchair"]
-        scrollTo(buy, in: app)
+        app.bringIntoPanel(buy)
         buy.tap()
         XCTAssertTrue(app.staticTexts["Placing Armchair"].waitForExistence(timeout:5))
         XCTAssertEqual(app.staticTexts["dockLook"].label,"Wingback · Emerald")
@@ -66,13 +60,13 @@ import XCTest
         app.buttons["tabDecorate"].tap()
         app.buttons["Walls"].tap()
         let gingham=app.buttons["Use Strawberry gingham walls"]
-        scrollTo(gingham, in: app)
+        app.bringIntoPanel(gingham)
         gingham.tap()
         XCTAssertEqual(gingham.value as? String,"Selected")
         capture("gingham-walls-swatches")
         app.buttons["Floor"].tap()
         let checker=app.buttons["Use Black & white checkerboard floor"]
-        scrollTo(checker, in: app)
+        app.bringIntoPanel(checker)
         checker.tap()
         XCTAssertEqual(checker.value as? String,"Selected")
         app.buttons["tabDecorate"].tap()
@@ -96,7 +90,7 @@ import XCTest
         app.buttons["tabDecorate"].tap()
         app.buttons["Walls"].tap()
         let restored=app.buttons["Use Strawberry gingham walls"]
-        scrollTo(restored, in: app)
+        app.bringIntoPanel(restored)
         XCTAssertEqual(restored.value as? String,"Selected")
         capture("decor-restored-after-relaunch")
     }
