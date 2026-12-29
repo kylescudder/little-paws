@@ -31,13 +31,9 @@ struct CafeScene: View {
             // A bigger café can be pinched out far enough to see the whole room at once.
             let minZoom = min(0.85, min(geometry.size.width / sceneWidth, geometry.size.height / sceneHeight) / fill)
             let scale = fill * camera.zoom * magnification
-            // Panning reaches every corner of a room that is wider or deeper than the screen.
-            let panX = max(geometry.size.width * 0.45, (sceneWidth * fill - geometry.size.width) / 2 + geometry.size.width * 0.25)
-            let panY = max(geometry.size.height * 0.5, (sceneHeight * fill - geometry.size.height) / 2 + geometry.size.height * 0.25)
-            let origin = CGPoint(
-                x: (geometry.size.width-sceneWidth*scale)/2 + camera.offset.width + drag.width,
-                y: (geometry.size.height-sceneHeight*scale)/2 - raise + camera.offset.height + drag.height
-            )
+            let pan = Self.panLimit(room: CGSize(width: sceneWidth * fill, height: sceneHeight * fill), screen: geometry.size)
+            let origin = Self.origin(room: CGSize(width: sceneWidth * scale, height: sceneHeight * scale), screen: geometry.size,
+                                     raise: raise, offset: camera.offset, drag: drag)
             TimelineView(.animation(minimumInterval: service.open ? 1.0/12 : 0.25,
                                     paused: motionIsReduced || (store.paused && store.game.phase == .service))) { timeline in
                 let time = sceneTime(timeline.date)
@@ -66,8 +62,8 @@ struct CafeScene: View {
                 DragGesture(minimumDistance: 10)
                     .updating($drag) { value, state, _ in state = value.translation }
                     .onEnded { value in
-                        camera.offset.width = min(panX, max(-panX, camera.offset.width + value.translation.width))
-                        camera.offset.height = min(panY, max(-panY, camera.offset.height + value.translation.height))
+                        camera.offset.width = min(pan.width, max(-pan.width, camera.offset.width + value.translation.width))
+                        camera.offset.height = min(pan.height, max(-pan.height, camera.offset.height + value.translation.height))
                     }
             )
             .simultaneousGesture(
@@ -97,10 +93,39 @@ struct CafeScene: View {
                 Button("Meet the cats") { onRoomTap(.team) }
                 Button("Check pantry") { onRoomTap(.pantry) }
             }
-            .accessibilityLabel("\(store.game.cafeName) café floor, \(store.game.seats) seats, \(store.game.furniture.count) decorations, \(store.game.readingNooks.count) reading \(store.game.readingNooks.count == 1 ? "nook" : "nooks"), \(store.season.rawValue), \(store.weather.kind.label) outside\(patioLabel)" + (store.location.seatedNeighbours.isEmpty ? "" : ", visiting " + store.location.seatedNeighbours.map(\.name).joined(separator: ", ")) + service.activityDescription(store.game, operating: store.location.operating))
+            .accessibilityLabel(floorLabel(service))
             .accessibilityValue(service.open ? service.frame(at: sceneTime(.now), reduced: motionIsReduced).description(menu: store.game.menu) : "")
-            .accessibilityHint(store.restyling ? "Tap a piece in your café to restyle it" : store.removing ? "Tap a piece to store it" : store.selectedFurniture == nil ? "Drag to look around, pinch to zoom. Choose Decorate to arrange furniture" : (store.selectedFurniture.flatMap { Furniture.find($0).activityHint } ?? "Tap an empty floor tile to place your furniture"))
+            .accessibilityHint(floorHint)
         }
+    }
+    // Kept out of `body`: Xcode 26 can't type-check the view with these expressions inline.
+    private func floorLabel(_ service: ServicePlan) -> String {
+        let game = store.game
+        let nooks = game.readingNooks.count
+        let room = "\(game.cafeName) café floor, \(game.seats) seats, \(game.furniture.count) decorations, \(nooks) reading \(nooks == 1 ? "nook" : "nooks")"
+        let outside = ", \(store.season.rawValue), \(store.weather.kind.label) outside\(patioLabel)"
+        let guests = store.location.seatedNeighbours.map(\.name).joined(separator: ", ")
+        let visiting = guests.isEmpty ? "" : ", visiting " + guests
+        return room + outside + visiting + service.activityDescription(game, operating: store.location.operating)
+    }
+    private var floorHint: String {
+        if store.restyling { return "Tap a piece in your café to restyle it" }
+        if store.removing { return "Tap a piece to store it" }
+        guard let selected = store.selectedFurniture else {
+            return "Drag to look around, pinch to zoom. Choose Decorate to arrange furniture"
+        }
+        return Furniture.find(selected).activityHint ?? "Tap an empty floor tile to place your furniture"
+    }
+    /// The furthest the room can be dragged each way, reaching every corner of one bigger than the screen.
+    private static func panLimit(room: CGSize, screen: CGSize) -> CGSize {
+        let width = max(screen.width * 0.45, (room.width - screen.width) / 2 + screen.width * 0.25)
+        let height = max(screen.height * 0.5, (room.height - screen.height) / 2 + screen.height * 0.25)
+        return CGSize(width: width, height: height)
+    }
+    private static func origin(room: CGSize, screen: CGSize, raise: CGFloat, offset: CGSize, drag: CGSize) -> CGPoint {
+        let x: CGFloat = (screen.width - room.width) / 2 + offset.width + drag.width
+        let y: CGFloat = (screen.height - room.height) / 2 - raise + offset.height + drag.height
+        return CGPoint(x: x, y: y)
     }
     private var patioLabel: String {
         let game = store.game
@@ -114,7 +139,7 @@ struct CafeScene: View {
         let roomFill = max(size.width / bounds.width, size.height / bounds.height)
         // Keep the door and the front tables above the dock while watching service.
         let overview = layout.showsGarden || (service.open && !service.activities.isEmpty)
-        let focusBottom = layout.showsGarden ? 350.0 : 276.0
+        let focusBottom: CGFloat = layout.showsGarden ? 350 : 276
         let preferred = service.open ? min(roomFill, size.height / 310) : roomFill
         let fill = overview ? min(roomFill, max(100, size.height - 144) / (focusBottom - 58)) : preferred
         let doorstep = size.height / 2 + (300 - bounds.midY) * fill
